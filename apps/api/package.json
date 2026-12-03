@@ -1,0 +1,30 @@
+{
+  "name": "@wc/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "prisma migrate deploy && tsx watch --env-file-if-exists=.env src/server.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "postinstall": "prisma generate",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "seed:demo": "prisma migrate deploy && tsx --env-file-if-exists=.env scripts/seed-demo.ts",
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/helmet": "13.2.0",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@wc/core": "workspace:*",
+    "fastify": "5.12.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "prisma": "7.10.1",
+    "tsx": "4.23.15",
+    "vitest": "5.1.2"
+  }
+}

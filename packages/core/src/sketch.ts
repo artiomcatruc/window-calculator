@@ -6,6 +6,8 @@ import { type Hinge, type Panel, type Rect, WINDOW_TYPES } from './window-types'
 export interface SketchOptions {
   /** Draw the width and height next to the window. */
   dims?: boolean;
+  /** Larger numbers for a small sketch. 1 is for a sketch across the screen. */
+  dimScale?: number;
   /** Colour of the dimensions. The PDF needs a real colour instead of currentColor. */
   ink?: string;
   fontFamily?: string;
@@ -100,12 +102,18 @@ function drawPanel(config: WindowConfig, panel: Panel, frame: number): string {
  * The turn mark points at the hinge, as on the screen of the original template.
  */
 export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): string {
-  const { dims = false, ink = 'currentColor', fontFamily = 'sans-serif', lang = 'ru' } = options;
+  const {
+    dims = false,
+    dimScale = 1,
+    ink = 'currentColor',
+    fontFamily = 'sans-serif',
+    lang = 'ru',
+  } = options;
   const { width, height } = config;
   const { frames, panels } = WINDOW_TYPES[config.type].layout(width, height);
 
   const frame = Math.round(Math.min(width, height) * 0.045) + 24;
-  const font = Math.round(Math.max(width, height) * 0.05);
+  const font = Math.round(Math.max(width, height) * 0.05 * dimScale);
   const pad = dims ? font * 2.3 : frame * 0.4;
 
   let svg = frames

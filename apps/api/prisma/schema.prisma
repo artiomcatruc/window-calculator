@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Client {
+  id        String    @id @default(uuid())
+  name      String
+  phone     String
+  address   String
+  note      String
+  lang      String
+  /// Lower-cased text for search: SQLite ignores case only for Latin letters.
+  search    String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  offers    Offer[]
+}
+
+/// Money is in bani. Items, the client and the price list are frozen copies.
+model Offer {
+  id          String    @id @default(uuid())
+  number      String    @unique
+  date        String
+  status      String
+  lang        String
+  discountPct Int
+  subtotal    Int
+  discount    Int
+  total       Int
+  items       Json
+  itemsCount  Int
+  prices      Json
+  client      Json
+  search      String
+  clientId    String
+  clientRef   Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([clientId])
+}
+
+/// One row: the current price list and the terms printed in offers.
+model Settings {
+  id        Int      @id
+  prices    Json
+  updatedAt DateTime @updatedAt
+}

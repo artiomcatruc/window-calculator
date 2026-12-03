@@ -56,6 +56,30 @@ export function updateItem(
   return createItem(item.id, config, offerPrices);
 }
 
+export interface ItemInput {
+  id: string;
+  config: WindowConfig;
+}
+
+/** Prices the chosen positions. The browser and the server use it, so their totals agree. */
+export function priceInputs(
+  inputs: readonly ItemInput[],
+  prices: PriceList,
+  saved: readonly OfferItem[] = [],
+): OfferItem[] {
+  const byId = new Map(saved.map((item) => [item.id, item]));
+  return inputs.map(({ id, config }) => {
+    const item = byId.get(id);
+    return item ? updateItem(item, config, prices) : createItem(id, config, prices);
+  });
+}
+
+/** Works without HTTPS too, unlike crypto.randomUUID. */
+export function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export interface MissingPriceItem {
   itemId: string;
   field: PriceField;

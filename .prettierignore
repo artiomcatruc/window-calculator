@@ -2,3 +2,5 @@ pnpm-lock.yaml
 **/dist
 **/coverage
 packages/core/test/fixtures
+apps/api/src/generated
+apps/web/src/components/ui

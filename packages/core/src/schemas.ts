@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { ru } from 'zod/locales';
 import { LANGS } from './lang';
 import { OPENINGS, WINDOW_TYPE_IDS, WINDOW_TYPES } from './window-types';
+
+// Messages are shown to the user as they are.
+z.config(ru());
 
 export const SIZE_LIMITS = {
   width: { min: 300, max: 6000 },
@@ -49,12 +53,20 @@ export const windowConfigSchema = z
   .superRefine((config, ctx) => {
     const defs = WINDOW_TYPES[config.type].sashes;
     if (config.sashes.length !== defs.length) {
-      ctx.addIssue({ code: 'custom', path: ['sashes'], message: `expected ${defs.length} sashes` });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sashes'],
+        message: `Створок должно быть ${defs.length}`,
+      });
       return;
     }
     config.sashes.forEach((opening, i) => {
       if (!defs[i]?.openings.includes(opening)) {
-        ctx.addIssue({ code: 'custom', path: ['sashes', i], message: 'opening is not allowed' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sashes', i],
+          message: 'Такое открывание недоступно',
+        });
       }
     });
   });
@@ -83,8 +95,8 @@ const hasActive = (items: { active: boolean }[]) => items.some((item) => item.ac
 const priceItems = <T extends z.ZodType<{ id: string; active: boolean }>>(item: T) =>
   z
     .array(item)
-    .refine(hasUniqueIds, 'ids must be unique')
-    .refine(hasActive, 'at least one item must be active');
+    .refine(hasUniqueIds, 'Коды не должны повторяться')
+    .refine(hasActive, 'Нужна хотя бы одна включённая строка');
 
 export const priceListSchema = z
   .object({
@@ -104,7 +116,7 @@ export const priceListSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['glass', i, 'pricePerM2'],
-          message: 'makes the price per m² negative',
+          message: 'Цена за м² получается отрицательной',
         });
       }
     });
