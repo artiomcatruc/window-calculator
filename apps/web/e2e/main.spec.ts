@@ -176,3 +176,21 @@ for (const path of ['/', '/offers', '/clients', '/prices']) {
     expect(overflow).toBe(0);
   });
 }
+
+test('warns when backups have stopped, and only then', async ({ page }) => {
+  const warning = page.getByText(/резервная копия:/);
+  await page.goto('/');
+  await expect(page.getByTestId('price')).toBeVisible();
+  await expect(warning).toHaveCount(0);
+
+  await page.route('**/api/v1/backup-status', (route) =>
+    route.fulfill({ json: { lastAt: '2026-11-30T01:00:00.000Z', stale: true } }),
+  );
+  await page.reload();
+  await expect(warning).toContainText('Последняя удачная резервная копия: 30.11.2026');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.getByRole('link', { name: 'скачайте копию' }).click();
+  await expect(page.getByRole('button', { name: 'Скачать копию' })).toBeVisible();
+});

@@ -11,6 +11,7 @@ await prepareDb(db);
 const app = await buildApp({
   db,
   allowedOrigins: origins ?? ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  backupStatusFile: process.env.BACKUP_STATUS_FILE,
   logger: {
     level: process.env.LOG_LEVEL ?? 'info',
     serializers: {

@@ -1,5 +1,6 @@
 import type {
   Backup,
+  BackupStatus,
   Client,
   ClientInput,
   Offer,
@@ -47,6 +48,14 @@ export const useSavePrices = () =>
   useMutation({
     mutationFn: (prices: PriceList) => request<PricesResponse>('PUT', '/prices', prices),
     onSuccess: (data) => queryClient.setQueryData(['prices'], data),
+  });
+
+export const useBackupStatus = () =>
+  useQuery({
+    queryKey: ['backup-status'],
+    queryFn: () => request<BackupStatus>('GET', '/backup-status'),
+    staleTime: 60 * 60_000,
+    refetchInterval: 60 * 60_000,
   });
 
 export const fetchBackup = () => request<Backup>('GET', '/export');

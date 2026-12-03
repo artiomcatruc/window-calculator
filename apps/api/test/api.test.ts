@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import {
   type ApiErrorBody,
   type Backup,
@@ -7,7 +10,7 @@ import {
   type OfferSummary,
   type PricesResponse,
 } from '@wc/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   CLIENT,
   config,
@@ -366,5 +369,39 @@ describe('health', () => {
   it('checks the database', async () => {
     const { call } = await createTestApp();
     expect(await call('GET', '/health')).toEqual({ status: 200, body: { ok: true } });
+  });
+});
+
+describe('warning about backups', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const watch = async (content?: string) => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'wc-backup-')), 'last-backup');
+    onTestFinished(() => rmSync(path.dirname(file), { recursive: true }));
+    if (content !== undefined) writeFileSync(file, content);
+    const { call, clock } = await createTestApp(undefined, { backupStatusFile: file });
+    const start = clock.now.getTime();
+    return async (daysLater = 0) => {
+      clock.now = new Date(start + daysLater * day);
+      return (await call('GET', '/backup-status')).body;
+    };
+  };
+
+  it('is silent where nothing makes copies', async () => {
+    const { call, clock } = await createTestApp();
+    clock.now = new Date(clock.now.getTime() + 30 * day);
+    expect((await call('GET', '/backup-status')).body).toEqual({ lastAt: null, stale: false });
+  });
+
+  it('comes two days after the last good copy', async () => {
+    const status = await watch('2026-12-03T01:00:00Z\n');
+    const lastAt = '2026-12-03T01:00:00.000Z';
+    expect(await status(1.6)).toEqual({ lastAt, stale: false });
+    expect(await status(1.7)).toEqual({ lastAt, stale: true });
+  });
+
+  it.each([undefined, '', 'broken'])('gives a new server two days: %j', async (content) => {
+    const status = await watch(content);
+    expect(await status(1.9)).toEqual({ lastAt: null, stale: false });
+    expect(await status(2.1)).toEqual({ lastAt: null, stale: true });
   });
 });

@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/generated
+**/test-results
+**/playwright-report
+**/coverage
+apps/api/data
+.git
+**/.env
+**/.env.*
+**/*.txt
+**/*.db
+**/*.db-*
+!apps/web/public/robots.txt

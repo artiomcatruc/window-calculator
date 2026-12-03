@@ -151,6 +151,13 @@ export const backupSchema = z.object({
 });
 export type Backup = z.infer<typeof backupSchema>;
 
+export interface BackupStatus {
+  /** Last good copy of the database, null if there has been none. */
+  lastAt: string | null;
+  /** No good copy for more than two days. */
+  stale: boolean;
+}
+
 /* ---------- errors ---------- */
 
 export const API_ERROR_CODES = [

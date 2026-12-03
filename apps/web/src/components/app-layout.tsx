@@ -1,5 +1,7 @@
-import { Calculator, FileText, Tags, Users } from 'lucide-react';
-import { NavLink, Outlet, ScrollRestoration, useRouteError } from 'react-router';
+import { formatDate, todayInChisinau } from '@wc/core';
+import { Calculator, FileText, Tags, TriangleAlert, Users } from 'lucide-react';
+import { Link, NavLink, Outlet, ScrollRestoration, useRouteError } from 'react-router';
+import { useBackupStatus } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -8,6 +10,29 @@ const LINKS = [
   { to: '/clients', label: 'Клиенты', icon: Users },
   { to: '/prices', label: 'Прайс', icon: Tags },
 ];
+
+/** Shown only when the nightly copies of the database have stopped. */
+function BackupWarning() {
+  const { data } = useBackupStatus();
+  if (!data?.stale) return null;
+  return (
+    <div role="alert" className="bg-[#fbe7e2] text-[#9a2b15]">
+      <p className="mx-auto flex max-w-7xl gap-2 px-4 py-2.5 text-sm md:px-6">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          {data.lastAt
+            ? `Последняя удачная резервная копия: ${formatDate(todayInChisinau(new Date(data.lastAt)))}. `
+            : 'Резервной копии базы ещё нет. '}
+          Сообщите тому, кто обслуживает сервер, и{' '}
+          <Link to="/prices" className="font-semibold underline underline-offset-2">
+            скачайте копию
+          </Link>
+          .
+        </span>
+      </p>
+    </div>
+  );
+}
 
 export function AppLayout() {
   return (
@@ -34,6 +59,7 @@ export function AppLayout() {
           </nav>
         </div>
       </header>
+      <BackupWarning />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 md:px-6 md:pt-7 md:pb-12">
         <Outlet />

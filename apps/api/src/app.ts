@@ -1,6 +1,7 @@
 import helmet from '@fastify/helmet';
 import type { ApiErrorBody, ApiErrorCode } from '@wc/core';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { backupStatus } from './backup-status';
 import type { Db } from './db';
 import { ApiError } from './errors';
 import { clientRoutes } from './routes/clients';
@@ -12,12 +13,21 @@ export interface AppOptions {
   /** Addresses the app is opened at, such as https://example.com. */
   allowedOrigins: readonly string[];
   now?: () => Date;
+  /** File with the time of the last good copy of the database. */
+  backupStatusFile?: string;
   logger?: FastifyServerOptions['logger'];
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export async function buildApp({ db, allowedOrigins, now = () => new Date(), logger }: AppOptions) {
+export async function buildApp({
+  db,
+  allowedOrigins,
+  now = () => new Date(),
+  backupStatusFile,
+  logger,
+}: AppOptions) {
+  const startedAt = now();
   const app = Fastify({ logger: logger ?? false });
 
   const fail = (status: number, code: ApiErrorCode, message: string) => ({
@@ -64,6 +74,7 @@ export async function buildApp({ db, allowedOrigins, now = () => new Date(), log
         await db.$queryRawUnsafe('SELECT 1');
         return { ok: true };
       });
+      api.get('/backup-status', () => backupStatus(backupStatusFile, startedAt, now()));
       clientRoutes(api, db);
       offerRoutes(api, db, now);
       settingsRoutes(api, db, now);

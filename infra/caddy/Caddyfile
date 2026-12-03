@@ -1,0 +1,79 @@
+{
+	admin off
+	skip_install_trust
+
+	# Access and error logs alike. Search text in the address holds client names and phones,
+	# the headers hold the password.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.*$ ""
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+{$APP_DOMAIN} {
+	log
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	}
+
+	@stranger not header Authorization "{$APP_AUTH_PREFIX}*"
+
+	# In this order, one after another.
+	route {
+		rate_limit {
+			zone per_address {
+				key {remote_host}
+				events {$RATE_PER_MINUTE:300}
+				window 1m
+			}
+		}
+
+		# Checking a password is slow on purpose, also for a login that does not exist.
+		# Bots trying "admin" must not take the whole processor, so another login stops here.
+		header @stranger WWW-Authenticate `Basic realm="restricted", charset="UTF-8"`
+		respond @stranger 401
+
+		# Everything below, files and API alike, needs the login and the password.
+		# The quotes matter: without them an empty login and password leave the block empty,
+		# and Caddy starts with it.
+		basic_auth {
+			"{$APP_USER}" "{$APP_PASSWORD_HASH}"
+		}
+
+		encode zstd gzip
+
+		handle /api/* {
+			reverse_proxy api:3001 {
+				# The API does not need the password.
+				header_up -Authorization
+			}
+		}
+
+		handle {
+			root * /srv
+			@assets path /assets/*
+			header @assets Cache-Control "private, max-age=31536000, immutable"
+			@pages not path /assets/*
+			header @pages Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

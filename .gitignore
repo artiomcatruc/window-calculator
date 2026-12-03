@@ -21,3 +21,6 @@ apps/api/data/
 # Playwright
 test-results/
 playwright-report/
+
+# key that opens backup copies
+*backup-key*.txt

@@ -19,13 +19,16 @@ import { createDb, prepareDb } from '../src/db';
 
 export const ORIGIN = 'http://localhost:5173';
 
-export async function createTestApp(start = '2026-12-03T10:00:00Z') {
+export async function createTestApp(
+  start = '2026-12-03T10:00:00Z',
+  options: { backupStatusFile?: string } = {},
+) {
   const file = path.join(path.dirname(inject('emptyDb')), `${randomUUID()}.db`);
   copyFileSync(inject('emptyDb'), file);
   const db = createDb(`file:${file}`);
   await prepareDb(db);
   const clock = { now: new Date(start) };
-  const app = await buildApp({ db, allowedOrigins: [ORIGIN], now: () => clock.now });
+  const app = await buildApp({ db, allowedOrigins: [ORIGIN], now: () => clock.now, ...options });
   onTestFinished(async () => {
     await app.close();
     await db.$disconnect();
