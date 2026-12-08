@@ -33,6 +33,11 @@ const toConfig = (c: (typeof cases)[number]): WindowConfig => ({
   room: '',
 });
 
+/** The client asked to count these differently from the template. */
+const CHANGED: string[] = ['net', 'demount'];
+const kept = <T extends readonly [string, unknown]>(lines: T[]) =>
+  lines.filter(([key]) => !CHANGED.includes(key));
+
 describe('same prices as the original template, line by line', () => {
   it('covers all six products', () => {
     expect(new Set(cases.map((c) => c.type)).size).toBe(6);
@@ -43,11 +48,12 @@ describe('same prices as the original template, line by line', () => {
     (_, c) => {
       const result = calcPosition(toConfig(c), prices);
       // The template keeps fractions of a leu, the core rounds each line to a whole leu.
-      const expected = c.lines.map(([key, amount]) => [
-        key as PriceLineKey,
-        Math.round(Number(Number(amount).toFixed(6))) * 100,
-      ]);
-      expect(result.lines.map((line) => [line.key, line.amount])).toEqual(expected);
+      const expected = c.lines.map(
+        ([key, amount]) =>
+          [key as PriceLineKey, Math.round(Number(Number(amount).toFixed(6))) * 100] as const,
+      );
+      const actual = result.lines.map((line) => [line.key, line.amount] as const);
+      expect(kept(actual)).toEqual(kept(expected));
     },
   );
 });

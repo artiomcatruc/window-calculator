@@ -39,6 +39,7 @@ const priceKey = (config: WindowConfig) =>
     config.glassId,
     config.colorId,
     Object.entries(config.extras).sort(([a], [b]) => a.localeCompare(b)),
+    [...(config.works ?? [])].sort(),
   ]);
 
 /**

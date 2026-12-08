@@ -1,8 +1,8 @@
 import { DICTIONARIES } from './i18n';
 import { type Lang, pickText } from './lang';
 import { type Bani, formatBani, formatNumber } from './money';
-import { findPriceItems, type PriceLine } from './pricing';
-import { EXTRAS, type PriceList, TYPICAL_SIZE, type WindowConfig } from './schemas';
+import { activeExtras, builtinRow, chosenWorks, findPriceItems, type PriceLine } from './pricing';
+import { type PriceList, TYPICAL_SIZE, type WindowConfig } from './schemas';
 import { WINDOW_TYPES } from './window-types';
 
 const NBSP = ' ';
@@ -15,14 +15,9 @@ export const positionTitle = (config: WindowConfig, lang: Lang): string => {
   return `${t.types[config.type]}, ${config.width}×${config.height}${NBSP}${t.mm}`;
 };
 
-/** Extras that were chosen and make sense for this product (a door has no sill). */
-export const activeExtras = (config: WindowConfig) =>
-  EXTRAS.filter((extra) => {
-    if (!config.extras[extra]) return false;
-    if (extra === 'sill' || extra === 'drain') return WINDOW_TYPES[config.type].sillWidth !== null;
-    if (extra === 'net') return config.sashes.some((sash) => sash !== 'fixed');
-    return true;
-  });
+/** "Сборка" → "сборка", but "ПВХ" and "Доставка в Бельцы" keep their capitals where needed. */
+const lowerFirst = (text: string) =>
+  /^\p{Lu}\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
 export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang): string {
   const t = DICTIONARIES[lang];
@@ -35,7 +30,12 @@ export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang
         : t.openings[opening],
     )
     .join(' / ');
-  const included = activeExtras(config).map((extra) => t.extras[extra].toLowerCase());
+  const included = [
+    ...activeExtras(config).map((extra) =>
+      lowerFirst(pickText(builtinRow(prices, extra).name, lang)),
+    ),
+    ...chosenWorks(config, prices).map((work) => lowerFirst(pickText(work.name, lang))),
+  ];
 
   const parts = [
     `${[profile, glass, color].map((item) => pickText(item.name, lang)).join('; ')}.`,

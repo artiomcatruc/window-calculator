@@ -1,12 +1,29 @@
+import { DICTIONARIES } from './i18n';
+import type { LocalizedText } from './lang';
 import { type Bani, roundToLei } from './money';
-import type { Color, Extra, Glass, PriceList, Profile, WindowConfig } from './schemas';
+import {
+  type BuiltinRow,
+  type Color,
+  EXTRAS,
+  type Extra,
+  type Glass,
+  HARDWARE,
+  type Hardware,
+  type PriceList,
+  type Profile,
+  type WindowConfig,
+  type WorkUnit,
+} from './schemas';
 import { areaMm2, WINDOW_TYPES } from './window-types';
 
-export type PriceLineKey = 'base' | 'fittings' | 'color' | Extra;
+/** `work` is an own row of the price list; its line carries the row's name. */
+export type PriceLineKey = 'base' | 'fittings' | 'color' | Extra | 'work';
 export type PriceUnit = 'm2' | 'm' | 'pcs' | 'percent';
 
 export interface PriceLine {
   key: PriceLineKey;
+  /** Only for an own row: built-in lines are named by their key. */
+  name?: LocalizedText;
   qty: number;
   unit: PriceUnit;
   /** Price of one unit, or null when the line mixes several prices. */
@@ -54,10 +71,70 @@ export const findPriceItems = (config: WindowConfig, prices: PriceList): PriceIt
   color: findItem(prices.colors, 'colorId', config.colorId),
 });
 
+/** Own rows chosen for the position, in the order of the price list. Switched off ones count too. */
+export const chosenWorks = (config: WindowConfig, prices: PriceList) =>
+  (prices.works ?? []).filter((work) => config.works?.includes(work.id));
+
+const DEFAULT_UNITS: Record<BuiltinRow, WorkUnit> = {
+  turn: 'pcs',
+  tiltTurn: 'pcs',
+  door: 'pcs',
+  mount: 'm2',
+  demount: 'pcs',
+  sill: 'm',
+  drain: 'm',
+  slopes: 'm',
+  net: 'm2',
+};
+
+const isHardware = (key: BuiltinRow): key is Hardware =>
+  (HARDWARE as readonly string[]).includes(key);
+
+/** A built-in row as the price list has it, or the usual one. */
+export function builtinRow(prices: PriceList, key: BuiltinRow) {
+  const name = (lang: 'ru' | 'ro') =>
+    isHardware(key) ? DICTIONARIES[lang].hardware[key] : DICTIONARIES[lang].extras[key];
+  return (
+    prices.rows?.[key] ?? {
+      name: { ru: name('ru'), ro: name('ro') },
+      unit: DEFAULT_UNITS[key],
+      active: true,
+    }
+  );
+}
+
+/** Extras that were chosen and make sense for this product (a door has no sill). */
+export const activeExtras = (config: WindowConfig) =>
+  EXTRAS.filter((extra) => {
+    if (!config.extras[extra]) return false;
+    if (extra === 'sill' || extra === 'drain') return WINDOW_TYPES[config.type].sillWidth !== null;
+    if (extra === 'net') return config.sashes.some((sash) => sash !== 'fixed');
+    return true;
+  });
+
 const MM2_IN_M2 = 1_000_000;
 const MM_IN_M = 1000;
 /** Sills and drips are cut longer than the opening. */
 const SILL_OVERHANG_MM = 100;
+
+/** Order of the extras among the lines of a position. */
+const LINE_ORDER: readonly Extra[] = ['sill', 'drain', 'slopes', 'net', 'mount', 'demount'];
+
+/** What a row is multiplied by: a length in mm, an area in mm² or a number of pieces. */
+interface Measure {
+  mm: number;
+  mm2: number;
+  pcs: number;
+}
+
+interface Row {
+  key: PriceLineKey;
+  unit: WorkUnit;
+  /** Bani per unit, or hundredths of a percent. */
+  price: Bani;
+  measure: Measure;
+  name?: LocalizedText;
+}
 
 /**
  * Price of the window itself: area × (profile + glass per m²).
@@ -83,38 +160,92 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
     unit: PriceUnit,
     rate: Bani | null,
     raw = qty * (rate ?? 0),
-  ) => lines.push({ key, qty, unit, rate, amount: roundToLei(raw) });
+    name?: LocalizedText,
+  ) => lines.push({ key, ...(name && { name }), qty, unit, rate, amount: roundToLei(raw) });
 
   // Multiplied in mm and mm², then divided: whole numbers keep the rounding exact.
-  const addMetres = (key: PriceLineKey, mm: number, rate: Bani) =>
-    add(key, mm / MM_IN_M, 'm', rate, (mm * rate) / MM_IN_M);
-  const addArea = (key: PriceLineKey, rate: Bani) =>
-    add(key, areaM2, 'm2', rate, (area * rate) / MM2_IN_M2);
+  const addMetres = (key: PriceLineKey, mm: number, rate: Bani, name?: LocalizedText) =>
+    add(key, mm / MM_IN_M, 'm', rate, (mm * rate) / MM_IN_M, name);
+  const addArea = (key: PriceLineKey, mm2: number, rate: Bani, name?: LocalizedText) =>
+    add(key, mm2 / MM2_IN_M2, 'm2', rate, (mm2 * rate) / MM2_IN_M2, name);
 
   const base = basePrice(area, items);
   add('base', base.qty, base.unit, base.rate, base.raw);
 
   const opening = config.sashes.filter((sash) => sash !== 'fixed');
-  const fittings =
-    opening.reduce((sum, sash) => sum + prices.hardware[sash as 'turn' | 'tiltTurn'], 0) +
-    (type.hasDoor ? prices.hardware.door : 0);
+  const { panels } = type.layout(config.width, config.height);
+  const opens = panels.filter((p) => p.sash !== null && config.sashes[p.sash] !== 'fixed');
+  const measureOf = (parts: typeof panels): Measure => ({
+    mm: parts.reduce((sum, p) => sum + Math.round(2 * (p.width + p.height)), 0),
+    mm2: parts.reduce((sum, p) => sum + Math.round(p.width * p.height), 0),
+    pcs: parts.length,
+  });
+
+  // Fittings: each kind of sash and the door part make one line, unless counted as a percent.
+  let fittings = 0;
+  const percentFittings: Row[] = [];
+  for (const kind of HARDWARE) {
+    const parts =
+      kind === 'door'
+        ? panels.filter((p) => p.door)
+        : opens.filter((p) => config.sashes[p.sash!] === kind);
+    const { unit, active } = builtinRow(prices, kind);
+    if (!active || parts.length === 0) continue;
+    const measure = measureOf(parts);
+    const price = prices.hardware[kind];
+    if (unit === 'percent') percentFittings.push({ key: 'fittings', unit, price, measure });
+    if (unit === 'm') fittings += (measure.mm * price) / MM_IN_M;
+    if (unit === 'm2') fittings += (measure.mm2 * price) / MM2_IN_M2;
+    if (unit === 'pcs') fittings += measure.pcs * price;
+  }
   if (fittings > 0) add('fittings', opening.length, 'pcs', null, fittings);
 
   const { percent } = items.color;
   if (percent > 0) add('color', percent, 'percent', null, ((base.raw + fittings) * percent) / 100);
 
-  const { extras } = config;
-  if (type.sillWidth) {
-    const length = type.sillWidth(config.width) + SILL_OVERHANG_MM;
-    if (extras.sill) addMetres('sill', length, prices.extras.sill);
-    if (extras.drain) addMetres('drain', length, prices.extras.drain);
+  // Works and extras. By default a row takes the outer contour, the area of the frames
+  // and one piece per product; sill, drip, slopes and the net measure their own.
+  const whole: Measure = { mm: 2 * (config.width + config.height), mm2: area, pcs: 1 };
+  const sill = (type.sillWidth?.(config.width) ?? 0) + SILL_OVERHANG_MM;
+  const measures: Record<Extra, Measure> = {
+    sill: { ...whole, mm: sill },
+    drain: { ...whole, mm: sill },
+    slopes: { ...whole, mm: 2 * config.height + config.width },
+    net: measureOf(opens),
+    mount: whole,
+    demount: whole,
+  };
+
+  const active = activeExtras(config);
+  const rows: Row[] = [
+    ...percentFittings,
+    ...LINE_ORDER.filter((extra) => active.includes(extra)).map((extra) => ({
+      key: extra,
+      unit: builtinRow(prices, extra).unit,
+      price: prices.extras[extra],
+      measure: measures[extra],
+      ...(prices.rows?.[extra] && { name: prices.rows[extra].name }),
+    })),
+    ...chosenWorks(config, prices).map(({ unit, price, name }) => ({
+      key: 'work' as const,
+      unit,
+      price,
+      measure: whole,
+      name,
+    })),
+  ];
+  for (const { key, unit, price, measure, name } of rows) {
+    if (unit === 'm') addMetres(key, measure.mm, price, name);
+    if (unit === 'm2') addArea(key, measure.mm2, price, name);
+    if (unit === 'pcs') add(key, measure.pcs, 'pcs', price, undefined, name);
   }
-  if (extras.slopes) {
-    addMetres('slopes', 2 * config.height + config.width, prices.extras.slopes);
+  // A percent is taken from the whole position: every line above, not from each other.
+  const position = lines.reduce((sum, line) => sum + line.amount, 0);
+  for (const { key, unit, price, name } of rows) {
+    if (unit === 'percent') {
+      add(key, price / 100, 'percent', null, (position * price) / 10_000, name);
+    }
   }
-  if (extras.net && opening.length > 0) add('net', opening.length, 'pcs', prices.extras.net);
-  if (extras.mount) addArea('mount', prices.extras.mount);
-  if (extras.demount) addArea('demount', prices.extras.demount);
 
   const unitPrice = lines.reduce((sum, line) => sum + line.amount, 0);
   return { areaM2, lines, unitPrice, qty: config.qty, total: unitPrice * config.qty };

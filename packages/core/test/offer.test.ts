@@ -67,6 +67,7 @@ describe('editing a saved offer', () => {
     ['glass', { glassId: 'g4' }],
     ['colour', { colorId: 'c2' }],
     ['extras', { extras: { ...config().extras, slopes: true } }],
+    ['own rows', { works: ['w1'] }],
   ])('recalculates with the price list of the offer when %s changes', (_, patch) => {
     const changed = { ...saved.config, ...patch } as typeof saved.config;
     expect(updateItem(saved, changed, prices).unitPrice).toBe(

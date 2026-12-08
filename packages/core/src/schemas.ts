@@ -20,6 +20,17 @@ export const TYPICAL_SIZE = {
 export const EXTRAS = ['mount', 'demount', 'sill', 'drain', 'slopes', 'net'] as const;
 export type Extra = (typeof EXTRAS)[number];
 
+/** How a row of works and extras is counted: per metre, per m², per piece or a percent. */
+export const WORK_UNITS = ['m', 'm2', 'pcs', 'percent'] as const;
+export type WorkUnit = (typeof WORK_UNITS)[number];
+
+export const HARDWARE = ['turn', 'tiltTurn', 'door'] as const;
+export type Hardware = (typeof HARDWARE)[number];
+
+/** Fittings and built-in works: rows that every price list has. */
+export const BUILTIN_ROWS = [...HARDWARE, ...EXTRAS] as const;
+export type BuiltinRow = (typeof BUILTIN_ROWS)[number];
+
 const idSchema = z.string().min(1).max(40);
 const baniSchema = z.int().min(0).max(100_000_000);
 
@@ -47,6 +58,8 @@ export const windowConfigSchema = z
     glassId: idSchema,
     colorId: idSchema,
     extras: z.record(z.enum(EXTRAS), z.boolean()),
+    /** Chosen own rows of the price list. Missing in positions made before they existed. */
+    works: z.array(idSchema).max(100).optional(),
     qty: z.int().min(1).max(999),
     room: z.string().trim().max(120),
   })
@@ -87,6 +100,12 @@ export const glassSchema = z.object({
   pricePerM2: z.int().min(-100_000_000).max(100_000_000),
 });
 export const colorSchema = z.object({ ...priceItem, percent: z.number().min(0).max(500) });
+export const workSchema = z.object({
+  ...priceItem,
+  unit: z.enum(WORK_UNITS),
+  /** In hundredths: bani, or hundredths of a percent when the unit is a percent. */
+  price: baniSchema,
+});
 
 const hasUniqueIds = (items: { id: string }[]) =>
   new Set(items.map((item) => item.id)).size === items.length;
@@ -105,8 +124,17 @@ export const priceListSchema = z
     colors: priceItems(colorSchema),
     /** Per opening sash; `door` is the door part, per piece. */
     hardware: z.object({ turn: baniSchema, tiltTurn: baniSchema, door: baniSchema }),
-    /** mount and demount per m², sill, drain and slopes per metre, net per opening sash. */
+    /** Built-in rows: price of one unit, or hundredths of a percent. */
     extras: z.record(z.enum(EXTRAS), baniSchema),
+    /** Name, unit and visibility of fittings and built-in rows; a missing one is the usual one. */
+    rows: z
+      .partialRecord(
+        z.enum(BUILTIN_ROWS),
+        z.object({ name: localizedName, unit: z.enum(WORK_UNITS), active: z.boolean() }),
+      )
+      .optional(),
+    /** Own rows of works and extras. Missing in price lists saved before they existed. */
+    works: z.array(workSchema).refine(hasUniqueIds, 'Коды не должны повторяться').optional(),
     terms: z.object({ validDays: z.int().min(1).max(365), note: localizedNote }),
   })
   .superRefine((prices, ctx) => {
@@ -125,6 +153,7 @@ export type PriceList = z.infer<typeof priceListSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type Glass = z.infer<typeof glassSchema>;
 export type Color = z.infer<typeof colorSchema>;
+export type Work = z.infer<typeof workSchema>;
 
 /* ---------- offer ---------- */
 

@@ -39,7 +39,19 @@ export const offerClientSchema = z.object({
 });
 
 const priceLineSchema = z.object({
-  key: z.enum(['base', 'fittings', 'color', 'mount', 'demount', 'sill', 'drain', 'slopes', 'net']),
+  key: z.enum([
+    'base',
+    'fittings',
+    'color',
+    'mount',
+    'demount',
+    'sill',
+    'drain',
+    'slopes',
+    'net',
+    'work',
+  ]),
+  name: z.object({ ru: z.string(), ro: z.string() }).optional(),
   qty: z.number(),
   unit: z.enum(['m2', 'm', 'pcs', 'percent']),
   rate: z.number().nullable(),

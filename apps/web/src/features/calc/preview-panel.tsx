@@ -95,9 +95,9 @@ function PriceLines({ lines }: { lines: PriceLine[] }) {
   return (
     <table className="w-full text-sm">
       <tbody>
-        {lines.map((line) => (
-          <tr key={line.key} className="border-b last:border-0">
-            <td className="py-1.5">{ru.lines[line.key]}</td>
+        {lines.map((line, i) => (
+          <tr key={i} className="border-b last:border-0">
+            <td className="py-1.5">{line.name?.ru ?? ru.lines[line.key]}</td>
             <td className="num px-2 text-muted-foreground">{lineDetails(line, 'ru')}</td>
             <td className="num text-right">{formatMoney(line.amount, 'ru')}</td>
           </tr>

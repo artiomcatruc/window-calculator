@@ -1,4 +1,5 @@
 import {
+  builtinRow,
   EXTRAS,
   type Extra,
   type Hinge,
@@ -39,10 +40,19 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
     patch({ sashes: config.sashes.map((sash, i) => (i === index ? opening : sash)) });
   const setExtra = (extra: Extra, on: boolean) =>
     patch({ extras: { ...config.extras, [extra]: on } });
+  const chosen = config.works ?? [];
+  const setWork = (id: string, on: boolean) => {
+    const others = chosen.filter((work) => work !== id);
+    patch({ works: on ? [...others, id] : others });
+  };
+  // Switched off rows stay visible only where they are already chosen.
+  const works = (prices.works ?? []).filter((work) => work.active || chosen.includes(work.id));
 
   const hasOpening = config.sashes.some((sash) => sash !== 'fixed');
   const extras = EXTRAS.filter(
-    (extra) => type.sillWidth !== null || (extra !== 'sill' && extra !== 'drain'),
+    (extra) =>
+      (builtinRow(prices, extra).active || config.extras[extra]) &&
+      (type.sillWidth !== null || (extra !== 'sill' && extra !== 'drain')),
   );
   const ownHinge = type.sashes.some((sash) => sash.hinge === 'user');
 
@@ -138,22 +148,25 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
           {extras.map((extra) => {
             const disabled = extra === 'net' && !hasOpening;
             return (
-              <label
+              <CheckRow
                 key={extra}
-                className={cn(
-                  'flex min-h-10 items-center gap-2.5 pointer-coarse:min-h-11',
-                  disabled && 'opacity-50',
-                )}
+                checked={config.extras[extra] && !disabled}
+                disabled={disabled}
+                onChange={(on) => setExtra(extra, on)}
               >
-                <Checkbox
-                  checked={config.extras[extra] && !disabled}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => setExtra(extra, checked === true)}
-                />
-                {ru.extras[extra]}
-              </label>
+                {builtinRow(prices, extra).name.ru}
+              </CheckRow>
             );
           })}
+          {works.map((work) => (
+            <CheckRow
+              key={work.id}
+              checked={chosen.includes(work.id)}
+              onChange={(on) => setWork(work.id, on)}
+            >
+              {work.name.ru}
+            </CheckRow>
+          ))}
         </div>
       </div>
 
@@ -203,6 +216,31 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
         </div>
       </div>
     </div>
+  );
+}
+
+interface CheckRowProps {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+  children: ReactNode;
+}
+
+function CheckRow({ checked, disabled = false, onChange, children }: CheckRowProps) {
+  return (
+    <label
+      className={cn(
+        'flex min-h-10 items-center gap-2.5 pointer-coarse:min-h-11',
+        disabled && 'opacity-50',
+      )}
+    >
+      <Checkbox
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(state) => onChange(state === true)}
+      />
+      {children}
+    </label>
   );
 }
 

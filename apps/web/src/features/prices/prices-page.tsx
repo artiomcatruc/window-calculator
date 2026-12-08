@@ -1,5 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { backupSchema, newId, type PriceList, priceListSchema, todayInChisinau } from '@wc/core';
+import {
+  backupSchema,
+  BUILTIN_ROWS,
+  type BuiltinRow,
+  builtinRow,
+  HARDWARE,
+  type Hardware,
+  newId,
+  type PriceList,
+  priceListSchema,
+  todayInChisinau,
+  WORK_UNITS,
+  type WorkUnit,
+} from '@wc/core';
 import { Download, Plus, Upload } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import {
@@ -11,12 +24,20 @@ import {
   useFieldArray,
   useForm,
   useFormContext,
+  useWatch,
 } from 'react-hook-form';
 import { useBlocker } from 'react-router';
 import { toast } from 'sonner';
-import { ConfirmDialog, FieldLabel, LoadState, Panel } from '@/components/common';
+import { ConfirmDialog, FieldLabel, LoadState, Panel, ru } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { errorText } from '@/lib/api';
@@ -44,11 +65,20 @@ function firstError(errors: FieldErrors): string | null {
   return null;
 }
 
+const isHardware = (key: BuiltinRow): key is Hardware =>
+  (HARDWARE as readonly string[]).includes(key);
+
+/** The form edits every built-in row, also in a price list that does not describe them yet. */
+const withRows = (prices: PriceList): PriceList => ({
+  ...prices,
+  rows: Object.fromEntries(BUILTIN_ROWS.map((key) => [key, builtinRow(prices, key)])),
+});
+
 function PricesForm({ prices }: { prices: PriceList }) {
   const save = useSavePrices();
   const form = useForm<PriceList>({
     resolver: zodResolver(priceListSchema),
-    defaultValues: prices,
+    defaultValues: withRows(prices),
   });
   const { isDirty, errors } = form.formState;
   const blocker = useBlocker(isDirty && !save.isPending);
@@ -90,27 +120,11 @@ function PricesForm({ prices }: { prices: PriceList }) {
           <ItemsPanel name="colors" title="Цвет" valueLabel="Надбавка, %" empty={{ percent: 0 }} />
 
           <Panel>
-            <h2 className="mb-4 text-lg font-semibold">Фурнитура, работы, комплектация</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {(
-                [
-                  ['hardware.turn', 'Поворотная створка, шт.'],
-                  ['hardware.tiltTurn', 'Пов.-откидная створка, шт.'],
-                  ['hardware.door', 'Дверная часть, шт.'],
-                  ['extras.net', 'Москитная сетка, шт.'],
-                  ['extras.sill', 'Подоконник, м'],
-                  ['extras.drain', 'Отлив, м'],
-                  ['extras.slopes', 'Откосы, м'],
-                  ['extras.mount', 'Монтаж, м²'],
-                  ['extras.demount', 'Демонтаж, м²'],
-                ] as const
-              ).map(([name, label]) => (
-                <div key={name}>
-                  <FieldLabel htmlFor={name}>{label}</FieldLabel>
-                  <MoneyInput name={name} />
-                </div>
-              ))}
-            </div>
+            <h2 className="text-lg font-semibold">Фурнитура, работы, комплектация</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Выберите, во что измерять каждую строку. Процент берётся от всей позиции.
+            </p>
+            <WorkRows />
           </Panel>
 
           <Panel>
@@ -145,7 +159,7 @@ function PricesForm({ prices }: { prices: PriceList }) {
               <p className="mr-auto text-sm text-muted-foreground">
                 {firstError(errors) ?? 'Есть несохранённые изменения'}
               </p>
-              <Button type="button" variant="outline" onClick={() => form.reset(prices)}>
+              <Button type="button" variant="outline" onClick={() => form.reset(withRows(prices))}>
                 Отменить
               </Button>
               <Button type="submit" disabled={save.isPending}>
@@ -165,6 +179,131 @@ function PricesForm({ prices }: { prices: PriceList }) {
         onConfirm={() => blocker.state === 'blocked' && blocker.proceed()}
       />
     </FormProvider>
+  );
+}
+
+const UNIT_NAMES: Record<WorkUnit, string> = {
+  m: 'За метр',
+  m2: 'За м²',
+  pcs: 'За штуку',
+  percent: 'Процент',
+};
+const PRICE_LABELS: Record<WorkUnit, string> = {
+  m: 'Лей за м',
+  m2: 'Лей за м²',
+  pcs: 'Лей за шт.',
+  percent: 'Процент',
+};
+
+const WORK_ROW =
+  'grid grid-cols-2 items-end gap-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_8rem_8.5rem]';
+
+/** Fittings, built-in rows and own ones: all edited the same way, switched off and not deleted. */
+function WorkRows() {
+  const { control } = useFormContext<PriceList>();
+  const { fields, append } = useFieldArray({ control, name: 'works', keyName: 'key' });
+  const [rows, works] = useWatch({ control, name: ['rows', 'works'] });
+
+  return (
+    <>
+      <ul className="divide-y">
+        {BUILTIN_ROWS.map((key) => (
+          <WorkRow
+            key={key}
+            path={`rows.${key}`}
+            price={isHardware(key) ? `hardware.${key}` : `extras.${key}`}
+            label={isHardware(key) ? ru.hardware[key] : ru.extras[key]}
+            unit={rows?.[key]?.unit ?? 'pcs'}
+          />
+        ))}
+        {fields.map((field, i) => (
+          <WorkRow
+            key={field.key}
+            path={`works.${i}`}
+            price={`works.${i}.price`}
+            label={`Своя строка ${i + 1}`}
+            unit={works?.[i]?.unit ?? 'pcs'}
+          />
+        ))}
+      </ul>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-2"
+        onClick={() =>
+          append({ id: newId(), name: { ru: '', ro: '' }, unit: 'pcs', price: 0, active: true })
+        }
+      >
+        <Plus /> Добавить строку
+      </Button>
+    </>
+  );
+}
+
+interface WorkRowProps {
+  path: `rows.${BuiltinRow}` | `works.${number}`;
+  price: NumberPath;
+  label: string;
+  unit: WorkUnit;
+}
+
+function WorkRow({ path, price, label, unit }: WorkRowProps) {
+  const { control, register } = useFormContext<PriceList>();
+  return (
+    <li className={WORK_ROW}>
+      <Cell label="Название">
+        <Input aria-label={`${label}: название`} {...register(`${path}.name.ru`)} />
+      </Cell>
+      <Cell label="По-румынски">
+        <Input
+          lang="ro"
+          aria-label={`${label}: румынское название`}
+          {...register(`${path}.name.ro`)}
+        />
+      </Cell>
+      <Cell label="Как считать">
+        <Controller
+          control={control}
+          name={`${path}.unit`}
+          render={({ field }) => (
+            <Select value={field.value ?? unit} onValueChange={field.onChange}>
+              <SelectTrigger className="w-full" aria-label={`${label}: как считать`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WORK_UNITS.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {UNIT_NAMES[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </Cell>
+      <PriceCell name={price} label={label} unit={unit} />
+      <Controller
+        control={control}
+        name={`${path}.active`}
+        render={({ field }) => (
+          <label className="flex h-9 items-center gap-2 text-sm pointer-coarse:h-11">
+            <Switch checked={field.value ?? true} onCheckedChange={field.onChange} />
+            Показывать
+          </label>
+        )}
+      />
+    </li>
+  );
+}
+
+/** Money is kept in hundredths, a percent too: the same input shows lei or %. */
+function PriceCell(props: { name: NumberPath; label: string; unit: WorkUnit }) {
+  return (
+    <div>
+      <FieldLabel htmlFor={props.name}>{PRICE_LABELS[props.unit]}</FieldLabel>
+      <ScaledInput name={props.name} scale={100} label={`${props.label}: цена`} />
+    </div>
   );
 }
 
@@ -280,6 +419,7 @@ type NumberPath = Extract<
   FieldPath<PriceList>,
   | `${string}.pricePerM2`
   | `${string}.percent`
+  | `${string}.price`
   | `hardware.${string}`
   | `extras.${string}`
   | 'terms.validDays'
@@ -288,7 +428,7 @@ type NumberPath = Extract<
 const MoneyInput = ({ name }: { name: NumberPath }) => <ScaledInput name={name} scale={100} />;
 
 /** Shows the value divided by `scale`: money is kept in bani and edited in lei. */
-function ScaledInput({ name, scale }: { name: NumberPath; scale: number }) {
+function ScaledInput({ name, scale, label }: { name: NumberPath; scale: number; label?: string }) {
   const { control } = useFormContext<PriceList>();
   return (
     <Controller
@@ -297,6 +437,7 @@ function ScaledInput({ name, scale }: { name: NumberPath; scale: number }) {
       render={({ field, fieldState }) => (
         <NumberText
           id={name}
+          label={label}
           value={Number(field.value) / scale}
           invalid={fieldState.invalid}
           onChange={(value) => field.onChange(Math.round(value * scale * 100) / 100)}
@@ -309,6 +450,7 @@ function ScaledInput({ name, scale }: { name: NumberPath; scale: number }) {
 
 function NumberText(props: {
   id: string;
+  label?: string | undefined;
   value: number;
   invalid: boolean;
   onChange: (value: number) => void;
@@ -319,6 +461,7 @@ function NumberText(props: {
   return (
     <Input
       id={props.id}
+      aria-label={props.label}
       inputMode="decimal"
       autoComplete="off"
       className="tabular-nums"

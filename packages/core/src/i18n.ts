@@ -1,6 +1,6 @@
 import type { Lang } from './lang';
 import type { PriceLineKey, PriceUnit } from './pricing';
-import type { Extra, OfferStatus } from './schemas';
+import type { Extra, Hardware, OfferStatus } from './schemas';
 import type { Opening, SashRole, WindowTypeId } from './window-types';
 
 export interface Dictionary {
@@ -8,6 +8,7 @@ export interface Dictionary {
   openings: Record<Opening, string>;
   sashRoles: Record<SashRole, string>;
   extras: Record<Extra, string>;
+  hardware: Record<Hardware, string>;
   lines: Record<PriceLineKey, string>;
   units: Record<PriceUnit, string>;
   statuses: Record<OfferStatus, string>;
@@ -69,6 +70,11 @@ const ru: Dictionary = {
     slopes: 'Откосы',
     net: 'Москитная сетка',
   },
+  hardware: {
+    turn: 'Поворотная створка',
+    tiltTurn: 'Поворотно-откидная створка',
+    door: 'Дверная часть',
+  },
   lines: {
     base: 'Профиль и стеклопакет',
     fittings: 'Фурнитура',
@@ -79,6 +85,7 @@ const ru: Dictionary = {
     drain: 'Отлив',
     slopes: 'Откосы',
     net: 'Москитная сетка',
+    work: 'Работа',
   },
   units: { m2: 'м²', m: 'м', pcs: 'шт.', percent: '%' },
   statuses: { draft: 'Черновик', sent: 'Отправлена', accepted: 'Принята', declined: 'Отказ' },
@@ -140,6 +147,7 @@ const ro: Dictionary = {
     slopes: 'Șpaleți',
     net: 'Plasă contra țânțarilor',
   },
+  hardware: { turn: 'Canat batant', tiltTurn: 'Canat oscilobatant', door: 'Ușă' },
   lines: {
     base: 'Profil și geam termopan',
     fittings: 'Feronerie',
@@ -150,6 +158,7 @@ const ro: Dictionary = {
     drain: 'Glaf exterior',
     slopes: 'Șpaleți',
     net: 'Plasă contra țânțarilor',
+    work: 'Lucrare',
   },
   units: { m2: 'm²', m: 'm', pcs: 'buc.', percent: '%' },
   statuses: { draft: 'Ciornă', sent: 'Trimisă', accepted: 'Acceptată', declined: 'Refuzată' },

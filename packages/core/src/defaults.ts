@@ -85,12 +85,28 @@ export const DEFAULT_PRICES: PriceList = {
   hardware: { turn: lei(650), tiltTurn: lei(950), door: lei(1900) },
   extras: {
     mount: lei(420),
-    demount: lei(160),
+    demount: lei(250),
     sill: lei(420),
     drain: lei(180),
     slopes: lei(320),
-    net: lei(380),
+    net: lei(400),
   },
+  works: [
+    {
+      id: 'w1',
+      name: { ru: 'Сборка', ro: 'Asamblare' },
+      unit: 'pcs',
+      price: lei(150),
+      active: true,
+    },
+    {
+      id: 'w2',
+      name: { ru: 'Работа', ro: 'Manoperă' },
+      unit: 'percent',
+      price: 10_00, // 10 %, in hundredths
+      active: true,
+    },
+  ],
   terms: {
     validDays: 14,
     note: {
@@ -119,7 +135,16 @@ export function createConfig(type: WindowTypeId, prices: PriceList): WindowConfi
     profileId: firstActive(prices.profiles, 'p70'),
     glassId: firstActive(prices.glass, 'g2'),
     colorId: firstActive(prices.colors, 'c0'),
-    extras: { mount: true, demount: false, sill: true, drain: true, slopes: false, net: true },
+    // A row switched off in the price list is not chosen for a new position.
+    extras: {
+      mount: prices.rows?.mount?.active ?? true,
+      demount: false,
+      sill: prices.rows?.sill?.active ?? true,
+      drain: prices.rows?.drain?.active ?? true,
+      slopes: false,
+      net: prices.rows?.net?.active ?? true,
+    },
+    works: [],
     qty: 1,
     room: '',
   };
