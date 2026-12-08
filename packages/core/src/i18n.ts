@@ -5,6 +5,8 @@ import type { Opening, SashRole, WindowTypeId } from './window-types';
 
 export interface Dictionary {
   types: Record<WindowTypeId, string>;
+  /** A product drawn in the constructor that has a door. */
+  customDoor: string;
   openings: Record<Opening, string>;
   sashRoles: Record<SashRole, string>;
   extras: Record<Extra, string>;
@@ -65,7 +67,9 @@ const ru: Dictionary = {
     doubleDoor: 'Дверь двустворчатая',
     doorTransom: 'Дверь с фрамугой',
     doorSide: 'Дверь с боковой вставкой',
+    custom: 'Окно',
   },
+  customDoor: 'Дверь',
   openings: { fixed: 'глухая', turn: 'поворотная', tiltTurn: 'поворотно-откидная' },
   sashRoles: {
     sash: 'Створка',
@@ -164,7 +168,9 @@ const ro: Dictionary = {
     doubleDoor: 'Ușă cu două canaturi',
     doorTransom: 'Ușă cu supralumină',
     doorSide: 'Ușă cu panou lateral',
+    custom: 'Fereastră',
   },
+  customDoor: 'Ușă',
   openings: { fixed: 'fix', turn: 'batant', tiltTurn: 'oscilobatant' },
   sashRoles: {
     sash: 'Canat',

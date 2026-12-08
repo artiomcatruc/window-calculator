@@ -44,6 +44,7 @@ const priceKey = (config: WindowConfig) =>
     config.doorBottom ?? 'glass',
     config.threshold ?? 'standard',
     PARTS.map((part) => config[part] ?? null),
+    config.design ?? null,
   ]);
 
 /**

@@ -30,7 +30,7 @@ export function CalcPage() {
   );
 }
 
-function HistoryButtons() {
+export function HistoryButtons() {
   const back = useHistory((history) => history.pastStates.length);
   const forward = useHistory((history) => history.futureStates.length);
   const resetConfig = useDraft((draft) => draft.resetConfig);
@@ -67,7 +67,7 @@ function HistoryButtons() {
 }
 
 /** Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac). Dialogs keep the usual undo of their text fields. */
-function useHistoryKeys() {
+export function useHistoryKeys() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;

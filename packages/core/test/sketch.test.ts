@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sketchSvg, WINDOW_TYPE_IDS, WINDOW_TYPES } from '../src';
+import { layoutOf, sketchSvg, WINDOW_TYPE_IDS } from '../src';
 import { config } from './helpers';
 
 const count = (svg: string, part: string) => svg.split(part).length - 1;
@@ -52,11 +52,11 @@ describe('sketchSvg', () => {
     expect(sketchSvg(config(), { dims: true, ink: '"><script>' })).not.toContain('<script>');
   });
 
-  it.each(WINDOW_TYPE_IDS)('panels of %s cover their frames exactly', (type) => {
-    const { frames, panels } = WINDOW_TYPES[type].layout({ type, width: 1801, height: 2003 });
+  it.each(WINDOW_TYPE_IDS)('panels of %s cover their frames, fills their panels', (type) => {
+    const { frames, panels } = layoutOf(config(type, { width: 1801, height: 2003 }));
     const area = (rects: { width: number; height: number }[]) =>
       rects.reduce((sum, r) => sum + r.width * r.height, 0);
     expect(area(panels)).toBeCloseTo(area(frames), 3);
-    expect(panels.filter((p) => p.sash !== null)).toHaveLength(WINDOW_TYPES[type].sashes.length);
+    for (const panel of panels) expect(area(panel.fills)).toBeCloseTo(area([panel]), 3);
   });
 });

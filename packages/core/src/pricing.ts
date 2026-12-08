@@ -14,7 +14,7 @@ import {
   type WindowConfig,
   type WorkUnit,
 } from './schemas';
-import { areaMm2, layoutOf, type Rect, WINDOW_TYPES } from './window-types';
+import { areaMm2, layoutOf, type Rect, thresholdWidth, WINDOW_TYPES } from './window-types';
 
 /** Parts of the window itself, priced per running metre, and glass and sandwich per m². */
 export type WindowPart =
@@ -118,12 +118,16 @@ export function builtinRow(prices: PriceList, key: BuiltinRow) {
   );
 }
 
+/** A door has no sill, neither has a product drawn in the constructor that is all doors. */
+export const hasSill = (config: WindowConfig) =>
+  (WINDOW_TYPES[config.type].sillWidth?.(config) ?? 0) > 0;
+
 /** Extras that were chosen and make sense for this product (a door has no sill). */
 export const activeExtras = (config: WindowConfig) =>
   EXTRAS.filter((extra) => {
     if (!config.extras[extra]) return false;
-    if (extra === 'sill' || extra === 'drain') return WINDOW_TYPES[config.type].sillWidth !== null;
-    if (extra === 'net') return config.sashes.some((sash) => sash !== 'fixed');
+    if (extra === 'sill' || extra === 'drain') return hasSill(config);
+    if (extra === 'net') return layoutOf(config).panels.some((p) => p.opening !== 'fixed');
     return true;
   });
 
@@ -159,9 +163,10 @@ const perimeter = (rect: Rect) => Math.round(2 * (rect.width + rect.height));
 /**
  * The window itself by the sizes of the product, without the thickness of the profile: frames
  * by their perimeter, imposts by their length, opening sashes by their perimeter, glazing beads
- * by the perimeter of each glass, in mm; glass by the area of each unit, at least 0.3 m², in mm².
- * A door frame has a threshold under its leaves instead of the frame; a door leaf is split by a
- * bar into the glass above and the bottom, glass or a sandwich panel.
+ * by the perimeter of each glass and sandwich panel, in mm; glass by the area of each unit, at
+ * least 0.3 m², and sandwich panels by their area, in mm². A door frame has a threshold under its
+ * leaves instead of the frame. Bars between the fills of a sash are priced as imposts, in a door
+ * leaf as the door frame.
  */
 function measureWindow(config: WindowConfig): Record<WindowPart, number> {
   const { frames, panels } = layoutOf(config);
@@ -176,17 +181,13 @@ function measureWindow(config: WindowConfig): Record<WindowPart, number> {
     glass: 0,
     sandwich: 0,
   };
-  const glass = (rect: Rect) => {
-    parts.bead += perimeter(rect);
-    parts.glass += Math.max(Math.round(rect.width * rect.height), MIN_GLASS_MM2);
-  };
   for (const frame of frames) {
     const inside = panels.filter((p) => p.x >= frame.x && p.x < frame.x + frame.width);
     // Every inner edge is shared by two panels, the outer edges are the frame itself.
     const imposts = (inside.reduce((sum, p) => sum + perimeter(p), 0) - perimeter(frame)) / 2;
-    const threshold = Math.round(inside.reduce((sum, p) => sum + (p.door ? p.width : 0), 0));
     // Imposts are priced as their frame; a door frame has its own price.
-    if (threshold > 0) {
+    if (inside.some((p) => p.door)) {
+      const threshold = thresholdWidth(frame, inside);
       parts.doorFrame += perimeter(frame) + imposts - threshold;
       parts.threshold += threshold;
     } else {
@@ -195,22 +196,14 @@ function measureWindow(config: WindowConfig): Record<WindowPart, number> {
     }
   }
   for (const panel of panels) {
-    if (panel.sash !== null && config.sashes[panel.sash] !== 'fixed') {
-      parts[panel.door ? 'doorSash' : 'sash'] += perimeter(panel);
-    }
-    if (panel.bottom === undefined) {
-      glass(panel);
-      continue;
-    }
-    const top = { ...panel, height: panel.height - panel.bottom };
-    const bottom = { ...panel, y: panel.y + top.height, height: panel.bottom };
-    parts.doorFrame += Math.round(panel.width);
-    glass(top);
-    if (config.doorBottom === 'sandwich') {
-      parts.bead += perimeter(bottom);
-      parts.sandwich += Math.round(bottom.width * bottom.height);
-    } else {
-      glass(bottom);
+    if (panel.opening !== 'fixed') parts[panel.door ? 'doorSash' : 'sash'] += perimeter(panel);
+    const bars = (panel.fills.reduce((sum, f) => sum + perimeter(f), 0) - perimeter(panel)) / 2;
+    parts[panel.door ? 'doorFrame' : 'impost'] += bars;
+    for (const fill of panel.fills) {
+      parts.bead += perimeter(fill);
+      const area = Math.round(fill.width * fill.height);
+      if (fill.kind === 'sandwich') parts.sandwich += area;
+      else parts.glass += Math.max(area, MIN_GLASS_MM2);
     }
   }
   return parts;
@@ -259,9 +252,8 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   windowRaw += addArea('glass', parts.glass, glass.pricePerM2);
   if (parts.sandwich > 0) windowRaw += addArea('sandwich', parts.sandwich, profile.sandwich);
 
-  const opening = config.sashes.filter((sash) => sash !== 'fixed');
   const { panels } = layoutOf(config);
-  const opens = panels.filter((p) => p.sash !== null && config.sashes[p.sash] !== 'fixed');
+  const opens = panels.filter((p) => p.opening !== 'fixed');
   const measureOf = (parts: typeof panels): Measure => ({
     mm: parts.reduce((sum, p) => sum + Math.round(2 * (p.width + p.height)), 0),
     mm2: parts.reduce((sum, p) => sum + Math.round(p.width * p.height), 0),
@@ -273,9 +265,7 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   const percentFittings: Row[] = [];
   for (const kind of HARDWARE) {
     const parts =
-      kind === 'door'
-        ? panels.filter((p) => p.door)
-        : opens.filter((p) => config.sashes[p.sash!] === kind);
+      kind === 'door' ? panels.filter((p) => p.door) : opens.filter((p) => p.opening === kind);
     const { unit, active } = builtinRow(prices, kind);
     if (!active || parts.length === 0) continue;
     const measure = measureOf(parts);
@@ -285,7 +275,7 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
     if (unit === 'm2') fittings += (measure.mm2 * price) / MM2_IN_M2;
     if (unit === 'pcs') fittings += measure.pcs * price;
   }
-  if (fittings > 0) add('fittings', opening.length, 'pcs', null, fittings);
+  if (fittings > 0) add('fittings', opens.length, 'pcs', null, fittings);
 
   const { percent } = items.color;
   if (percent > 0) add('color', percent, 'percent', null, ((windowRaw + fittings) * percent) / 100);

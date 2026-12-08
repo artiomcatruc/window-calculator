@@ -3,7 +3,7 @@ import { type Lang, pickText } from './lang';
 import { type Bani, formatBani, formatNumber } from './money';
 import { activeExtras, builtinRow, chosenWorks, findPriceItems, type PriceLine } from './pricing';
 import { type PriceList, TYPICAL_SIZE, type WindowConfig } from './schemas';
-import { WINDOW_TYPES } from './window-types';
+import { hasDoor, layoutOf, WINDOW_TYPES } from './window-types';
 
 const NBSP = ' ';
 
@@ -12,7 +12,8 @@ export const formatMoney = (bani: Bani, lang: Lang): string =>
 
 export const positionTitle = (config: WindowConfig, lang: Lang): string => {
   const t = DICTIONARIES[lang];
-  return `${t.types[config.type]}, ${config.width}×${config.height}${NBSP}${t.mm}`;
+  const name = config.type === 'custom' && hasDoor(config) ? t.customDoor : t.types[config.type];
+  return `${name}, ${config.width}×${config.height}${NBSP}${t.mm}`;
 };
 
 /** "Сборка" → "сборка", but "ПВХ" and "Доставка в Бельцы" keep their capitals where needed. */
@@ -23,13 +24,18 @@ export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang
   const t = DICTIONARIES[lang];
   const { profile, glass, color } = findPriceItems(config, prices);
   const isBlock = config.type === 'balconyBlock';
-  const sashes = config.sashes
-    .map((opening, i) =>
-      isBlock && WINDOW_TYPES[config.type].sashes[i]?.role === 'door'
-        ? `${t.spec.door} ${t.openings[opening]}`
-        : t.openings[opening],
-    )
-    .join(' / ');
+  // A drawn product names every part from the left, doors as doors.
+  const sashes = (
+    config.type === 'custom'
+      ? layoutOf(config).panels.map((p) =>
+          p.door ? `${t.spec.door} ${t.openings[p.opening]}` : t.openings[p.opening],
+        )
+      : config.sashes.map((opening, i) =>
+          isBlock && WINDOW_TYPES[config.type].sashes[i]?.role === 'door'
+            ? `${t.spec.door} ${t.openings[opening]}`
+            : t.openings[opening],
+        )
+  ).join(' / ');
   const included = [
     ...activeExtras(config).map((extra) =>
       lowerFirst(pickText(builtinRow(prices, extra).name, lang)),
@@ -41,8 +47,10 @@ export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang
     `${[profile, glass, color].map((item) => pickText(item.name, lang)).join('; ')}.`,
     `${t.spec.sashes}: ${sashes}.`,
   ];
-  if (WINDOW_TYPES[config.type].hasDoor) {
+  if (WINDOW_TYPES[config.type].parts.includes('bottomHeight')) {
     parts.push(`${t.spec.bottom}: ${t.doorBottoms[config.doorBottom ?? 'glass']}.`);
+  }
+  if (hasDoor(config)) {
     parts.push(`${t.spec.threshold}: ${t.thresholds[config.threshold ?? 'standard']}.`);
   }
   if (included.length > 0) parts.push(`${t.spec.included}: ${included.join(', ')}.`);

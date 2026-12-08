@@ -1,6 +1,7 @@
 export * from './api';
 export * from './dates';
 export * from './defaults';
+export * from './design';
 export * from './describe';
 export * from './i18n';
 export * from './lang';

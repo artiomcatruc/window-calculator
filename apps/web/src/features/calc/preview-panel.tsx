@@ -22,7 +22,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   Math.min(max, Math.max(min, value));
 
 /** While a size is being typed the sketch is drawn with the nearest possible one. */
-const drawable = (config: WindowConfig): WindowConfig => ({
+export const drawable = (config: WindowConfig): WindowConfig => ({
   ...config,
   width: clamp(config.width, SIZE_LIMITS.width),
   height: clamp(config.height, SIZE_LIMITS.height),

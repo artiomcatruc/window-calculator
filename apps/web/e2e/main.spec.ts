@@ -171,7 +171,26 @@ test('a wrong size shows a message instead of a price', async ({ page }) => {
   await expect(addButton(page)).toBeDisabled();
 });
 
-for (const path of ['/', '/offers', '/clients', '/prices']) {
+test('the constructor goes on with the product and keeps it after leaving', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Конструктор' }).click();
+  // The same window drawn by parts costs the same.
+  await expect(page.getByTestId('price')).toHaveText(/5.859.лей/);
+  await page.getByRole('button', { name: /^Часть колонка 1,/ }).click();
+  await page.getByRole('button', { name: 'Поставить горизонтальный' }).click();
+  await page.getByRole('button', { name: /^Часть колонка 1, ряд 2,/ }).click();
+  await page.getByRole('radio', { name: 'Сэндвич-панель' }).click();
+  await page.getByLabel('Ряд 2, мм').fill('500');
+  await page.goto('/offers');
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Конструктор', pressed: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Изменить в конструкторе' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Часть колонка 1, ряд 2, 650 × 500/ }),
+  ).toBeVisible();
+});
+
+for (const path of ['/', '/constructor', '/offers', '/clients', '/prices']) {
   test(`${path} fits the width of the screen`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

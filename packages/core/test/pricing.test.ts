@@ -194,15 +194,12 @@ describe('calcPosition', () => {
 
 describe('areaMm2', () => {
   it('is width × height for a plain window', () => {
-    expect(areaMm2({ type: 'triple', width: 2000, height: 1400 })).toBe(2_800_000);
+    expect(areaMm2(config('triple', { width: 2000, height: 1400 }))).toBe(2_800_000);
   });
 
   it('counts the door and the window of a balcony block separately', () => {
-    expect(areaMm2({ type: 'balconyBlock', width: 2000, height: 2150 })).toBe(
-      800 * 2150 + 1200 * 1333,
-    );
-    expect(areaMm2({ type: 'balconyBlock', width: 2000, height: 2150, doorWidth: 700 })).toBe(
-      700 * 2150 + 1300 * 1333,
-    );
+    const block = config('balconyBlock', { width: 2000, height: 2150 });
+    expect(areaMm2(block)).toBe(800 * 2150 + 1200 * 1333);
+    expect(areaMm2({ ...block, doorWidth: 700 })).toBe(700 * 2150 + 1300 * 1333);
   });
 });

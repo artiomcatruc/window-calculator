@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ru } from 'zod/locales';
 import { LANGS } from './lang';
+import { type Cell, designProblems, FILLS, SPLIT_DIRS } from './design';
 import { OPENINGS, PARTS, partRange, WINDOW_TYPE_IDS, WINDOW_TYPES } from './window-types';
 
 // Messages are shown to the user as they are.
@@ -58,6 +59,40 @@ export const PART_NAMES = {
   bottomHeight: 'Высота низа двери',
 } as const;
 
+const MAX_CELLS = 60;
+
+const cellSchema: z.ZodType<Cell> = z.lazy(() =>
+  z.object({
+    opening: z.enum(OPENINGS),
+    hinge: z.enum(['left', 'right']),
+    door: z.boolean(),
+    fill: z.enum(FILLS),
+    split: z
+      .object({
+        dir: z.enum(SPLIT_DIRS),
+        parts: z
+          .array(
+            z.object({
+              size: z.int().min(1).max(SIZE_LIMITS.width.max).nullable(),
+              cell: cellSchema,
+            }),
+          )
+          .min(2)
+          .max(12),
+      })
+      .nullable(),
+  }),
+);
+
+const countCells = (cell: Cell): number =>
+  1 + (cell.split?.parts.reduce((sum, part) => sum + countCells(part.cell), 0) ?? 0);
+
+/** A product drawn in the constructor. */
+export const designSchema = cellSchema.refine(
+  (cell) => countCells(cell) <= MAX_CELLS,
+  `Не больше ${MAX_CELLS} частей в одном изделии`,
+);
+
 const partSchema = z.int().min(0).max(SIZE_LIMITS.width.max).optional();
 
 export const windowConfigSchema = z
@@ -81,10 +116,18 @@ export const windowConfigSchema = z
     transomHeight: partSchema,
     sideWidth: partSchema,
     bottomHeight: partSchema,
+    /** Only for a product drawn in the constructor. */
+    design: designSchema.optional(),
     qty: z.int().min(1).max(999),
     room: z.string().trim().max(120),
   })
   .superRefine((config, ctx) => {
+    if (config.type === 'custom') {
+      const problems = config.design
+        ? designProblems(config.design, config.width, config.height)
+        : ['Нет эскиза изделия'];
+      for (const message of problems) ctx.addIssue({ code: 'custom', path: ['design'], message });
+    }
     for (const part of PARTS) {
       if (config[part] === undefined || !WINDOW_TYPES[config.type].parts.includes(part)) continue;
       const { min, max } = partRange(config, part);

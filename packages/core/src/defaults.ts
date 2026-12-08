@@ -1,5 +1,6 @@
 import { lei } from './money';
 import type { PriceList, WindowConfig } from './schemas';
+import { plainCell } from './design';
 import { WINDOW_TYPES, type WindowTypeId } from './window-types';
 
 /** Test prices for a fresh installation. The real ones are entered in the price list. */
@@ -180,6 +181,7 @@ export function createConfig(type: WindowTypeId, prices: PriceList): WindowConfi
       net: prices.rows?.net?.active ?? true,
     },
     works: [],
+    ...(type === 'custom' && { design: plainCell() }),
     qty: 1,
     room: '',
   };
@@ -192,6 +194,24 @@ export function createConfig(type: WindowTypeId, prices: PriceList): WindowConfi
 export function changeType(config: WindowConfig, type: WindowTypeId): WindowConfig {
   if (config.type === type) return config;
   const { width, height, sashes } = WINDOW_TYPES[type].defaults;
-  const { doorWidth, transomHeight, sideWidth, bottomHeight, ...rest } = config;
-  return { ...rest, type, width, height, sashes: [...sashes] };
+  const { doorWidth, transomHeight, sideWidth, bottomHeight, design, ...rest } = config;
+  return {
+    ...rest,
+    type,
+    width,
+    height,
+    sashes: [...sashes],
+    ...(type === 'custom' && { design: plainCell() }),
+  };
+}
+
+/**
+ * The same product to go on with in the constructor, at the same size. The balcony block has
+ * two frames, which the constructor does not draw: it starts from a plain frame.
+ */
+export function toCustom(config: WindowConfig): WindowConfig {
+  if (config.type === 'custom') return config;
+  const design = WINDOW_TYPES[config.type].design?.(config) ?? plainCell();
+  const { doorWidth, transomHeight, sideWidth, bottomHeight, doorBottom, ...rest } = config;
+  return { ...rest, type: 'custom', sashes: [], design };
 }

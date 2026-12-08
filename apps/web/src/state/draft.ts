@@ -7,6 +7,7 @@ import {
   newId,
   type Offer,
   type PriceList,
+  toCustom,
   type WindowConfig,
   type WindowTypeId,
 } from '@wc/core';
@@ -36,6 +37,10 @@ interface DraftActions {
   /** Changes with the same group in a row (typing in one field) make one step of history. */
   patchConfig: (patch: Partial<WindowConfig>, group?: string) => void;
   setType: (type: WindowTypeId) => void;
+  /** The product in the form goes on in the constructor; a drawn one stays as it is. */
+  openConstructor: () => void;
+  /** Another product altogether, as a template of the constructor. */
+  setConfig: (config: WindowConfig) => void;
   resetConfig: (prices: PriceList) => void;
   addItem: () => void;
   editItem: (id: string) => void;
@@ -96,6 +101,8 @@ const creator: StateCreator<Draft> = (set, get) => {
       if (changed) change({ config: { ...config, ...patch } }, group);
     },
     setType: (type) => change({ config: changeType(get().config, type) }),
+    openConstructor: () => change({ config: toCustom(get().config) }),
+    setConfig: (config) => change({ config }),
     resetConfig: (prices) => change({ config: createConfig(get().config.type, prices) }),
 
     addItem: () => {

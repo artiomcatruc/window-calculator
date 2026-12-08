@@ -3,7 +3,10 @@ import {
   DOOR_BOTTOMS,
   EXTRAS,
   type Extra,
+  hasDoor,
+  hasSill,
   type Hinge,
+  layoutOf,
   type LocalizedText,
   type Opening,
   PART_NAMES,
@@ -11,11 +14,12 @@ import {
   type PriceList,
   THRESHOLDS,
   type WindowConfig,
-  WINDOW_TYPE_IDS,
   WINDOW_TYPES,
+  type WindowTypeId,
 } from '@wc/core';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, PencilRuler, Plus } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { FieldLabel, ru } from '@/components/common';
 import { NumberInput } from '@/components/number-input';
 import { Sketch } from '@/components/sketch';
@@ -52,11 +56,12 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
   // Switched off rows stay visible only where they are already chosen.
   const works = (prices.works ?? []).filter((work) => work.active || chosen.includes(work.id));
 
-  const hasOpening = config.sashes.some((sash) => sash !== 'fixed');
+  const hasOpening = layoutOf(config).panels.some((panel) => panel.opening !== 'fixed');
+  const sill = hasSill(config);
   const extras = EXTRAS.filter(
     (extra) =>
       (builtinRow(prices, extra).active || config.extras[extra]) &&
-      (type.sillWidth !== null || (extra !== 'sill' && extra !== 'drain')),
+      (sill || (extra !== 'sill' && extra !== 'drain')),
   );
   const ownHinge = type.sashes.some((sash) => sash.hinge === 'user');
 
@@ -96,8 +101,16 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
         </div>
       )}
 
+      {config.type === 'custom' && (
+        <Button variant="outline" className="w-full" asChild>
+          <Link to="/constructor">
+            <PencilRuler /> Изменить в конструкторе
+          </Link>
+        </Button>
+      )}
+
       <div className="space-y-2">
-        <FieldLabel>Открывание створок</FieldLabel>
+        {type.sashes.length > 0 && <FieldLabel>Открывание створок</FieldLabel>}
         {type.sashes.map((sash, i) => (
           <Row key={i} label={ru.sashRoles[sash.role]}>
             <ToggleGroup
@@ -137,21 +150,21 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
             </ToggleGroup>
           </Row>
         )}
-        {type.hasDoor && (
-          <>
-            <Choice
-              label="Низ двери"
-              value={config.doorBottom ?? 'glass'}
-              names={DOOR_BOTTOM_NAMES}
-              onChange={(doorBottom) => patch({ doorBottom })}
-            />
-            <Choice
-              label="Порог"
-              value={config.threshold ?? 'standard'}
-              names={THRESHOLD_NAMES}
-              onChange={(threshold) => patch({ threshold })}
-            />
-          </>
+        {type.parts.includes('bottomHeight') && (
+          <Choice
+            label="Низ двери"
+            value={config.doorBottom ?? 'glass'}
+            names={DOOR_BOTTOM_NAMES}
+            onChange={(doorBottom) => patch({ doorBottom })}
+          />
+        )}
+        {hasDoor(config) && (
+          <Choice
+            label="Порог"
+            value={config.threshold ?? 'standard'}
+            names={THRESHOLD_NAMES}
+            onChange={(threshold) => patch({ threshold })}
+          />
         )}
       </div>
 
@@ -281,7 +294,7 @@ function CheckRow({ checked, disabled = false, onChange, children }: CheckRowPro
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid items-center gap-1 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-3">
       <span className="text-sm font-medium">{label}</span>
@@ -306,7 +319,7 @@ interface ChoiceProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-function Choice<T extends string>({ label, value, names, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, value, names, onChange }: ChoiceProps<T>) {
   return (
     <Row label={label}>
       <ToggleGroup
@@ -340,32 +353,46 @@ function OpeningName({ opening, short }: { opening: Opening; short: boolean }) {
   return short && opening === 'tiltTurn' ? <span title={name}>Пов.-откидная</span> : name;
 }
 
+/** The usual products; the rest, doors with a transom or a side panel among them, are drawn. */
+const PICKER_TYPES: WindowTypeId[] = ['single', 'double', 'triple', 'balconyDoor', 'balconyBlock'];
+
 function TypePicker() {
   const current = useDraft((draft) => draft.config.type);
   const setType = useDraft((draft) => draft.setType);
+  const openConstructor = useDraft((draft) => draft.openConstructor);
+  const navigate = useNavigate();
   return (
     <div>
       <FieldLabel>Тип изделия</FieldLabel>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Тип изделия">
-        {WINDOW_TYPE_IDS.map((id) => (
-          <TypeButton key={id} id={id} pressed={id === current} onClick={() => setType(id)} />
+        {PICKER_TYPES.map((id) => (
+          <TypeButton key={id} pressed={id === current} onClick={() => setType(id)}>
+            <TypeSketch id={id} />
+            {ru.types[id]}
+          </TypeButton>
         ))}
+        <TypeButton
+          pressed={current === 'custom'}
+          onClick={() => {
+            openConstructor();
+            void navigate('/constructor');
+          }}
+        >
+          <PencilRuler className="size-14 p-2.5 text-muted-foreground" strokeWidth={1.25} />
+          Конструктор
+        </TypeButton>
       </div>
     </div>
   );
 }
 
 interface TypeButtonProps {
-  id: WindowConfig['type'];
   pressed: boolean;
   onClick: () => void;
+  children: [ReactNode, ReactNode];
 }
 
-function TypeButton({ id, pressed, onClick }: TypeButtonProps) {
-  const config = useMemo(() => {
-    const { width, height, sashes } = WINDOW_TYPES[id].defaults;
-    return { ...PREVIEW, type: id, width, height, sashes };
-  }, [id]);
+export function TypeButton({ pressed, onClick, children: [picture, name] }: TypeButtonProps) {
   return (
     <button
       type="button"
@@ -376,10 +403,19 @@ function TypeButton({ id, pressed, onClick }: TypeButtonProps) {
         pressed && 'border-primary bg-accent ring-1 ring-primary',
       )}
     >
-      <Sketch config={config} className="h-14 w-full" />
-      <span className="flex flex-1 items-center">{ru.types[id]}</span>
+      {picture}
+      <span className="flex flex-1 items-center">{name}</span>
     </button>
   );
+}
+
+/** A product of the given type at its usual size. */
+export function TypeSketch({ id }: { id: WindowTypeId }) {
+  const config = useMemo(() => {
+    const { width, height, sashes } = WINDOW_TYPES[id].defaults;
+    return { ...PREVIEW, type: id, width, height, sashes };
+  }, [id]);
+  return <Sketch config={config} className="h-14 w-full" />;
 }
 
 const PREVIEW: WindowConfig = {
