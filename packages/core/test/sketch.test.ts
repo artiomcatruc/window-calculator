@@ -53,7 +53,7 @@ describe('sketchSvg', () => {
   });
 
   it.each(WINDOW_TYPE_IDS)('panels of %s cover their frames exactly', (type) => {
-    const { frames, panels } = WINDOW_TYPES[type].layout(1801, 2003);
+    const { frames, panels } = WINDOW_TYPES[type].layout({ type, width: 1801, height: 2003 });
     const area = (rects: { width: number; height: number }[]) =>
       rects.reduce((sum, r) => sum + r.width * r.height, 0);
     expect(area(panels)).toBeCloseTo(area(frames), 3);

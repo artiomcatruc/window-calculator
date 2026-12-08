@@ -55,14 +55,35 @@ describe('calcPosition', () => {
     // The window of the block is fixed: no window sash, no imposts.
     expect(keys(config('balconyBlock', { extras: NO_EXTRAS }))).toEqual([
       ['frame', 5.066], // window 1.2 × 1.333
-      ['doorFrame', 5.9], // door 0.8 × 2.15
+      ['doorFrame', 5.9], // door 0.8 × 2.15 without the threshold, and the bar of the bottom
       ['doorSash', 5.9],
-      ['bead', 10.966],
+      ['threshold', 0.8],
+      ['bead', 12.566], // window, door glass 0.8 × 1.29 and door bottom 0.8 × 0.86
       ['glass', 3.3196],
       ['fittings', 1],
     ]);
     const small = config('single', { width: 400, height: 500, extras: NO_EXTRAS });
     expect(line(small, 'glass')?.qty).toBe(0.3);
+  });
+
+  it('counts a door with a transom, a sandwich bottom and an aluminium threshold by hand', () => {
+    const c = config('doorTransom', {
+      sashes: ['turn'],
+      extras: NO_EXTRAS,
+      doorBottom: 'sandwich',
+      threshold: 'aluminium',
+      transomHeight: 500,
+      bottomHeight: 800,
+    });
+    expect(calcPosition(c, prices).lines.map((l) => [l.key, l.amount])).toEqual([
+      ['doorFrame', lei(1440)], // 2 × (1 + 2.5) + impost 1 − threshold 1 + bar 1 = 8 m × 180
+      ['doorSash', lei(1200)], // 2 × (1 + 2) = 6 m × 200
+      ['threshold', lei(300)], // 1 m × 300
+      ['bead', lei(275)], // transom 3 m, glass 4.4 m, sandwich 3.6 m = 11 m × 25
+      ['glass', lei(1054)], // transom 0.5 + door 1.2 = 1.7 m² × 620
+      ['sandwich', lei(360)], // 1 × 0.8 = 0.8 m² × 450
+      ['fittings', lei(2550)], // door 1900 and a turn sash 650
+    ]);
   });
 
   it('does not charge sill and drip for a door', () => {
@@ -173,10 +194,15 @@ describe('calcPosition', () => {
 
 describe('areaMm2', () => {
   it('is width × height for a plain window', () => {
-    expect(areaMm2('triple', 2000, 1400)).toBe(2_800_000);
+    expect(areaMm2({ type: 'triple', width: 2000, height: 1400 })).toBe(2_800_000);
   });
 
   it('counts the door and the window of a balcony block separately', () => {
-    expect(areaMm2('balconyBlock', 2000, 2150)).toBe(800 * 2150 + 1200 * 1333);
+    expect(areaMm2({ type: 'balconyBlock', width: 2000, height: 2150 })).toBe(
+      800 * 2150 + 1200 * 1333,
+    );
+    expect(areaMm2({ type: 'balconyBlock', width: 2000, height: 2150, doorWidth: 700 })).toBe(
+      700 * 2150 + 1300 * 1333,
+    );
   });
 });

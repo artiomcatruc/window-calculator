@@ -1,6 +1,7 @@
 import { type Bani, roundToLei } from './money';
 import { calcPosition, type PriceField, type PriceLine, UnknownPriceItemError } from './pricing';
 import type { PriceList, WindowConfig } from './schemas';
+import { PARTS } from './window-types';
 
 /** A position with its price frozen at the moment it was calculated. */
 export interface OfferItem {
@@ -40,6 +41,9 @@ const priceKey = (config: WindowConfig) =>
     config.colorId,
     Object.entries(config.extras).sort(([a], [b]) => a.localeCompare(b)),
     [...(config.works ?? [])].sort(),
+    config.doorBottom ?? 'glass',
+    config.threshold ?? 'standard',
+    PARTS.map((part) => config[part] ?? null),
   ]);
 
 /**

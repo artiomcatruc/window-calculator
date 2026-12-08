@@ -14,10 +14,19 @@ import {
   type WindowConfig,
   type WorkUnit,
 } from './schemas';
-import { areaMm2, type Rect, WINDOW_TYPES } from './window-types';
+import { areaMm2, layoutOf, type Rect, WINDOW_TYPES } from './window-types';
 
-/** Parts of the window itself, priced per running metre, and its glass per m². */
-export type WindowPart = 'frame' | 'impost' | 'sash' | 'doorFrame' | 'doorSash' | 'bead' | 'glass';
+/** Parts of the window itself, priced per running metre, and glass and sandwich per m². */
+export type WindowPart =
+  | 'frame'
+  | 'impost'
+  | 'sash'
+  | 'doorFrame'
+  | 'doorSash'
+  | 'threshold'
+  | 'bead'
+  | 'glass'
+  | 'sandwich';
 
 /**
  * `work` is an own row of the price list; its line carries the row's name.
@@ -151,17 +160,35 @@ const perimeter = (rect: Rect) => Math.round(2 * (rect.width + rect.height));
  * The window itself by the sizes of the product, without the thickness of the profile: frames
  * by their perimeter, imposts by their length, opening sashes by their perimeter, glazing beads
  * by the perimeter of each glass, in mm; glass by the area of each unit, at least 0.3 m², in mm².
+ * A door frame has a threshold under its leaves instead of the frame; a door leaf is split by a
+ * bar into the glass above and the bottom, glass or a sandwich panel.
  */
 function measureWindow(config: WindowConfig): Record<WindowPart, number> {
-  const { frames, panels } = WINDOW_TYPES[config.type].layout(config.width, config.height);
-  const parts = { frame: 0, impost: 0, sash: 0, doorFrame: 0, doorSash: 0, bead: 0, glass: 0 };
+  const { frames, panels } = layoutOf(config);
+  const parts: Record<WindowPart, number> = {
+    frame: 0,
+    impost: 0,
+    sash: 0,
+    doorFrame: 0,
+    doorSash: 0,
+    threshold: 0,
+    bead: 0,
+    glass: 0,
+    sandwich: 0,
+  };
+  const glass = (rect: Rect) => {
+    parts.bead += perimeter(rect);
+    parts.glass += Math.max(Math.round(rect.width * rect.height), MIN_GLASS_MM2);
+  };
   for (const frame of frames) {
     const inside = panels.filter((p) => p.x >= frame.x && p.x < frame.x + frame.width);
     // Every inner edge is shared by two panels, the outer edges are the frame itself.
     const imposts = (inside.reduce((sum, p) => sum + perimeter(p), 0) - perimeter(frame)) / 2;
+    const threshold = Math.round(inside.reduce((sum, p) => sum + (p.door ? p.width : 0), 0));
     // Imposts are priced as their frame; a door frame has its own price.
-    if (inside.some((p) => p.door)) {
-      parts.doorFrame += perimeter(frame) + imposts;
+    if (threshold > 0) {
+      parts.doorFrame += perimeter(frame) + imposts - threshold;
+      parts.threshold += threshold;
     } else {
       parts.frame += perimeter(frame);
       parts.impost += imposts;
@@ -171,8 +198,20 @@ function measureWindow(config: WindowConfig): Record<WindowPart, number> {
     if (panel.sash !== null && config.sashes[panel.sash] !== 'fixed') {
       parts[panel.door ? 'doorSash' : 'sash'] += perimeter(panel);
     }
-    parts.bead += perimeter(panel);
-    parts.glass += Math.max(Math.round(panel.width * panel.height), MIN_GLASS_MM2);
+    if (panel.bottom === undefined) {
+      glass(panel);
+      continue;
+    }
+    const top = { ...panel, height: panel.height - panel.bottom };
+    const bottom = { ...panel, y: panel.y + top.height, height: panel.bottom };
+    parts.doorFrame += Math.round(panel.width);
+    glass(top);
+    if (config.doorBottom === 'sandwich') {
+      parts.bead += perimeter(bottom);
+      parts.sandwich += Math.round(bottom.width * bottom.height);
+    } else {
+      glass(bottom);
+    }
   }
   return parts;
 }
@@ -180,7 +219,7 @@ function measureWindow(config: WindowConfig): Record<WindowPart, number> {
 export function calcPosition(config: WindowConfig, prices: PriceList): PositionPrice {
   const type = WINDOW_TYPES[config.type];
   const items = findPriceItems(config, prices);
-  const area = areaMm2(config.type, config.width, config.height);
+  const area = areaMm2(config);
   const areaM2 = area / MM2_IN_M2;
   const lines: PriceLine[] = [];
 
@@ -204,12 +243,13 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
 
   const { profile, glass } = items;
   const parts = measureWindow(config);
-  const rates: Record<Exclude<WindowPart, 'glass'>, Bani> = {
+  const rates: Record<Exclude<WindowPart, 'glass' | 'sandwich'>, Bani> = {
     frame: profile.frame,
     impost: profile.frame,
     sash: profile.sash,
     doorFrame: profile.doorFrame,
     doorSash: profile.doorSash,
+    threshold: config.threshold === 'aluminium' ? profile.aluminiumThreshold : profile.threshold,
     bead: profile.bead,
   };
   let windowRaw = 0;
@@ -217,9 +257,10 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
     if (parts[part] > 0) windowRaw += addMetres(part, parts[part], rate);
   }
   windowRaw += addArea('glass', parts.glass, glass.pricePerM2);
+  if (parts.sandwich > 0) windowRaw += addArea('sandwich', parts.sandwich, profile.sandwich);
 
   const opening = config.sashes.filter((sash) => sash !== 'fixed');
-  const { panels } = type.layout(config.width, config.height);
+  const { panels } = layoutOf(config);
   const opens = panels.filter((p) => p.sash !== null && config.sashes[p.sash] !== 'fixed');
   const measureOf = (parts: typeof panels): Measure => ({
     mm: parts.reduce((sum, p) => sum + Math.round(2 * (p.width + p.height)), 0),
@@ -252,7 +293,7 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   // Works and extras. By default a row takes the outer contour, the area of the frames
   // and one piece per product; sill, drip, slopes and the net measure their own.
   const whole: Measure = { mm: 2 * (config.width + config.height), mm2: area, pcs: 1 };
-  const sill = (type.sillWidth?.(config.width) ?? 0) + SILL_OVERHANG_MM;
+  const sill = (type.sillWidth?.(config) ?? 0) + SILL_OVERHANG_MM;
   const measures: Record<Extra, Measure> = {
     sill: { ...whole, mm: sill },
     drain: { ...whole, mm: sill },

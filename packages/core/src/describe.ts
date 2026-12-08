@@ -41,6 +41,10 @@ export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang
     `${[profile, glass, color].map((item) => pickText(item.name, lang)).join('; ')}.`,
     `${t.spec.sashes}: ${sashes}.`,
   ];
+  if (WINDOW_TYPES[config.type].hasDoor) {
+    parts.push(`${t.spec.bottom}: ${t.doorBottoms[config.doorBottom ?? 'glass']}.`);
+    parts.push(`${t.spec.threshold}: ${t.thresholds[config.threshold ?? 'standard']}.`);
+  }
   if (included.length > 0) parts.push(`${t.spec.included}: ${included.join(', ')}.`);
   if (config.room) parts.push(`${t.spec.room}: ${config.room}.`);
   return parts.join(' ');

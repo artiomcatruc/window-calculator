@@ -1,11 +1,15 @@
 import {
   builtinRow,
+  DOOR_BOTTOMS,
   EXTRAS,
   type Extra,
   type Hinge,
   type LocalizedText,
   type Opening,
+  PART_NAMES,
+  partSize,
   type PriceList,
+  THRESHOLDS,
   type WindowConfig,
   WINDOW_TYPE_IDS,
   WINDOW_TYPES,
@@ -75,6 +79,23 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
         ))}
       </div>
 
+      {type.parts.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {type.parts.map((part) => (
+            <div key={part}>
+              <FieldLabel htmlFor={`f-${part}`}>{PART_NAMES[part]}</FieldLabel>
+              <NumberInput
+                id={`f-${part}`}
+                suffix="мм"
+                value={partSize(config, part)}
+                onChange={(value) => patch({ [part]: value }, part)}
+                onBlur={endGroup}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="space-y-2">
         <FieldLabel>Открывание створок</FieldLabel>
         {type.sashes.map((sash, i) => (
@@ -115,6 +136,22 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
               </ToggleGroupItem>
             </ToggleGroup>
           </Row>
+        )}
+        {type.hasDoor && (
+          <>
+            <Choice
+              label="Низ двери"
+              value={config.doorBottom ?? 'glass'}
+              names={DOOR_BOTTOM_NAMES}
+              onChange={(doorBottom) => patch({ doorBottom })}
+            />
+            <Choice
+              label="Порог"
+              value={config.threshold ?? 'standard'}
+              names={THRESHOLD_NAMES}
+              onChange={(threshold) => patch({ threshold })}
+            />
+          </>
         )}
       </div>
 
@@ -250,6 +287,44 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className="text-sm font-medium">{label}</span>
       {children}
     </div>
+  );
+}
+
+const DOOR_BOTTOM_NAMES: Record<(typeof DOOR_BOTTOMS)[number], string> = {
+  glass: 'Стекло',
+  sandwich: 'Сэндвич-панель',
+};
+const THRESHOLD_NAMES: Record<(typeof THRESHOLDS)[number], string> = {
+  standard: 'Обычный',
+  aluminium: 'Алюминиевый',
+};
+
+interface ChoiceProps<T extends string> {
+  label: string;
+  value: T;
+  names: Record<T, string>;
+  onChange: (value: T) => void;
+}
+
+function Choice<T extends string>({ label, value, names, onChange }: ChoiceProps<T>) {
+  return (
+    <Row label={label}>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        className="w-full"
+        value={value}
+        aria-label={label}
+        onValueChange={(next) => next && onChange(next as T)}
+      >
+        {(Object.keys(names) as T[]).map((key) => (
+          <ToggleGroupItem key={key} value={key} className={cn('flex-1', ON)}>
+            {names[key]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </Row>
   );
 }
 

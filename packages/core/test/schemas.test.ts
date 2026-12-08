@@ -34,6 +34,14 @@ describe('windowConfigSchema', () => {
     expect(valid({ ...config('balconyBlock'), sashes: ['fixed', 'fixed'] })).toBe(false);
     expect(valid({ ...config('balconyBlock'), sashes: ['turn', 'fixed'] })).toBe(true);
   });
+
+  it('refuses a part entered by hand that does not fit', () => {
+    const block = config('balconyBlock', { width: 2000 });
+    expect(valid({ ...block, doorWidth: 1800 })).toBe(true);
+    expect(windowConfigSchema.safeParse({ ...block, doorWidth: 1801 }).error?.issues).toEqual([
+      expect.objectContaining({ path: ['doorWidth'], message: 'Ширина двери: от 200 до 1800 мм' }),
+    ]);
+  });
 });
 
 describe('changeType', () => {

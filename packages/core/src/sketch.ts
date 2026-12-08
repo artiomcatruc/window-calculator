@@ -1,7 +1,7 @@
 import { positionTitle } from './describe';
 import type { Lang } from './lang';
 import type { WindowConfig } from './schemas';
-import { type Hinge, type Panel, type Rect, WINDOW_TYPES } from './window-types';
+import { type Hinge, layoutOf, type Panel, type Rect, WINDOW_TYPES } from './window-types';
 
 export interface SketchOptions {
   /** Draw the width and height next to the window. */
@@ -68,12 +68,15 @@ function drawPanel(config: WindowConfig, panel: Panel, frame: number): string {
 
   const { x, y, width, height } = box;
   let glassHeight = height;
-  if (panel.door) {
+  if (panel.bottom !== undefined) {
     const gap = frame * 0.3;
-    glassHeight = height * 0.6;
+    glassHeight = Math.max(height * (1 - panel.bottom / panel.height) - gap / 2, 0);
+    const sandwich = config.doorBottom === 'sandwich';
     svg += rect(
-      { x, y: y + glassHeight + gap, width, height: height - glassHeight - gap },
-      `fill="${COLORS.doorPanel}" stroke="${COLORS.doorPanelLine}" stroke-width="${n(frame * 0.05)}"`,
+      { x, y: y + glassHeight + gap, width, height: Math.max(height - glassHeight - gap, 0) },
+      sandwich
+        ? `fill="${COLORS.doorPanel}" stroke="${COLORS.doorPanelLine}" stroke-width="${n(frame * 0.05)}"`
+        : `fill="${COLORS.glass}" stroke="${COLORS.glassLine}" stroke-width="${n(frame * 0.05)}"`,
     );
   }
   svg += rect(
@@ -110,7 +113,7 @@ export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): st
     lang = 'ru',
   } = options;
   const { width, height } = config;
-  const { frames, panels } = WINDOW_TYPES[config.type].layout(width, height);
+  const { frames, panels } = layoutOf(config);
 
   const frame = Math.round(Math.min(width, height) * 0.045) + 24;
   const font = Math.round(Math.max(width, height) * 0.05 * dimScale);

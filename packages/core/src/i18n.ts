@@ -1,6 +1,6 @@
 import type { Lang } from './lang';
 import type { PriceLineKey, PriceUnit } from './pricing';
-import type { Extra, Hardware, OfferStatus } from './schemas';
+import type { DOOR_BOTTOMS, Extra, Hardware, OfferStatus, THRESHOLDS } from './schemas';
 import type { Opening, SashRole, WindowTypeId } from './window-types';
 
 export interface Dictionary {
@@ -14,7 +14,16 @@ export interface Dictionary {
   statuses: Record<OfferStatus, string>;
   currency: string;
   mm: string;
-  spec: { sashes: string; door: string; included: string; room: string };
+  spec: {
+    sashes: string;
+    door: string;
+    included: string;
+    room: string;
+    bottom: string;
+    threshold: string;
+  };
+  doorBottoms: Record<(typeof DOOR_BOTTOMS)[number], string>;
+  thresholds: Record<(typeof THRESHOLDS)[number], string>;
   doc: {
     title: string;
     from: string;
@@ -52,6 +61,10 @@ const ru: Dictionary = {
     triple: 'Трёхстворчатое окно',
     balconyDoor: 'Балконная дверь',
     balconyBlock: 'Балконный блок',
+    door: 'Дверь одностворчатая',
+    doubleDoor: 'Дверь двустворчатая',
+    doorTransom: 'Дверь с фрамугой',
+    doorSide: 'Дверь с боковой вставкой',
   },
   openings: { fixed: 'глухая', turn: 'поворотная', tiltTurn: 'поворотно-откидная' },
   sashRoles: {
@@ -82,8 +95,10 @@ const ru: Dictionary = {
     sash: 'Створка',
     doorFrame: 'Рама двери',
     doorSash: 'Створка двери',
+    threshold: 'Порог',
     bead: 'Штапик',
     glass: 'Стеклопакет',
+    sandwich: 'Сэндвич-панель',
     fittings: 'Фурнитура',
     color: 'Цвет',
     mount: 'Монтаж',
@@ -98,7 +113,16 @@ const ru: Dictionary = {
   statuses: { draft: 'Черновик', sent: 'Отправлена', accepted: 'Принята', declined: 'Отказ' },
   currency: 'лей',
   mm: 'мм',
-  spec: { sashes: 'Створки', door: 'дверь', included: 'Включено', room: 'Помещение' },
+  spec: {
+    sashes: 'Створки',
+    door: 'дверь',
+    included: 'Включено',
+    room: 'Помещение',
+    bottom: 'Низ двери',
+    threshold: 'Порог',
+  },
+  doorBottoms: { glass: 'стекло', sandwich: 'сэндвич-панель' },
+  thresholds: { standard: 'обычный', aluminium: 'алюминиевый' },
   doc: {
     title: 'Коммерческое предложение №',
     from: 'от',
@@ -136,6 +160,10 @@ const ro: Dictionary = {
     triple: 'Fereastră cu trei canaturi',
     balconyDoor: 'Ușă de balcon',
     balconyBlock: 'Bloc de balcon',
+    door: 'Ușă cu un canat',
+    doubleDoor: 'Ușă cu două canaturi',
+    doorTransom: 'Ușă cu supralumină',
+    doorSide: 'Ușă cu panou lateral',
   },
   openings: { fixed: 'fix', turn: 'batant', tiltTurn: 'oscilobatant' },
   sashRoles: {
@@ -162,8 +190,10 @@ const ro: Dictionary = {
     sash: 'Canat',
     doorFrame: 'Toc ușă',
     doorSash: 'Canat ușă',
+    threshold: 'Prag',
     bead: 'Baghetă',
     glass: 'Geam termopan',
+    sandwich: 'Panou sandwich',
     fittings: 'Feronerie',
     color: 'Culoare',
     mount: 'Montaj',
@@ -178,7 +208,16 @@ const ro: Dictionary = {
   statuses: { draft: 'Ciornă', sent: 'Trimisă', accepted: 'Acceptată', declined: 'Refuzată' },
   currency: 'lei',
   mm: 'mm',
-  spec: { sashes: 'Canaturi', door: 'ușă', included: 'Inclus', room: 'Încăpere' },
+  spec: {
+    sashes: 'Canaturi',
+    door: 'ușă',
+    included: 'Inclus',
+    room: 'Încăpere',
+    bottom: 'Partea de jos a ușii',
+    threshold: 'Prag',
+  },
+  doorBottoms: { glass: 'sticlă', sandwich: 'panou sandwich' },
+  thresholds: { standard: 'obișnuit', aluminium: 'din aluminiu' },
   doc: {
     title: 'Ofertă comercială nr.',
     from: 'din',

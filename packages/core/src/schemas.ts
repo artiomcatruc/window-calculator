@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ru } from 'zod/locales';
 import { LANGS } from './lang';
-import { OPENINGS, WINDOW_TYPE_IDS, WINDOW_TYPES } from './window-types';
+import { OPENINGS, PARTS, partRange, WINDOW_TYPE_IDS, WINDOW_TYPES } from './window-types';
 
 // Messages are shown to the user as they are.
 z.config(ru());
@@ -47,6 +47,19 @@ const localizedNote = z.object({
 
 /* ---------- window ---------- */
 
+export const DOOR_BOTTOMS = ['glass', 'sandwich'] as const;
+export const THRESHOLDS = ['standard', 'aluminium'] as const;
+
+/** Shown in the form and in its messages. */
+export const PART_NAMES = {
+  doorWidth: 'Ширина двери',
+  transomHeight: 'Высота фрамуги',
+  sideWidth: 'Ширина вставки',
+  bottomHeight: 'Высота низа двери',
+} as const;
+
+const partSchema = z.int().min(0).max(SIZE_LIMITS.width.max).optional();
+
 export const windowConfigSchema = z
   .object({
     type: z.enum(WINDOW_TYPE_IDS),
@@ -60,10 +73,29 @@ export const windowConfigSchema = z
     extras: z.record(z.enum(EXTRAS), z.boolean()),
     /** Chosen own rows of the price list. Missing in positions made before they existed. */
     works: z.array(idSchema).max(100).optional(),
+    /** Doors only; missing means a glass bottom and an ordinary threshold. */
+    doorBottom: z.enum(DOOR_BOTTOMS).optional(),
+    threshold: z.enum(THRESHOLDS).optional(),
+    /** Sizes of parts entered by hand; a missing one takes the usual proportion. */
+    doorWidth: partSchema,
+    transomHeight: partSchema,
+    sideWidth: partSchema,
+    bottomHeight: partSchema,
     qty: z.int().min(1).max(999),
     room: z.string().trim().max(120),
   })
   .superRefine((config, ctx) => {
+    for (const part of PARTS) {
+      if (config[part] === undefined || !WINDOW_TYPES[config.type].parts.includes(part)) continue;
+      const { min, max } = partRange(config, part);
+      if (config[part] < min || config[part] > max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [part],
+          message: `${PART_NAMES[part]}: от ${min} до ${max} мм`,
+        });
+      }
+    }
     const defs = WINDOW_TYPES[config.type].sashes;
     if (config.sashes.length !== defs.length) {
       ctx.addIssue({
@@ -89,7 +121,10 @@ export type WindowConfig = z.infer<typeof windowConfigSchema>;
 
 const priceItem = { id: idSchema, name: localizedName, active: z.boolean() };
 
-/** Per running metre. An impost is priced as the frame it stands in. */
+/**
+ * Per running metre. An impost is priced as the frame it stands in, a threshold by the width
+ * of the door. The sandwich panel of a door bottom is per m².
+ */
 export const profileSchema = z.object({
   ...priceItem,
   note: localizedNote,
@@ -98,6 +133,9 @@ export const profileSchema = z.object({
   doorFrame: baniSchema,
   doorSash: baniSchema,
   bead: baniSchema,
+  threshold: baniSchema,
+  aluminiumThreshold: baniSchema,
+  sandwich: baniSchema,
 });
 export const glassSchema = z.object({
   ...priceItem,

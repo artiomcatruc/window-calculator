@@ -107,7 +107,7 @@ function PricesForm({ prices }: { prices: PriceList }) {
           <ItemsPanel
             name="profiles"
             title="Профили"
-            hint="Лей за метр. Импост считается по цене рамы"
+            hint="Лей за метр, сэндвич-панель — за м². Импост считается по цене рамы, порог — по ширине двери"
             empty={{
               note: { ru: '', ro: '' },
               frame: 0,
@@ -115,6 +115,9 @@ function PricesForm({ prices }: { prices: PriceList }) {
               doorFrame: 0,
               doorSash: 0,
               bead: 0,
+              threshold: 0,
+              aluminiumThreshold: 0,
+              sandwich: 0,
             }}
           />
           <ItemsPanel
@@ -320,6 +323,9 @@ const PROFILE_PRICES = [
   ['doorFrame', 'Рама двери, м'],
   ['doorSash', 'Створка двери, м'],
   ['bead', 'Штапик, м'],
+  ['threshold', 'Порог обычный, м'],
+  ['aluminiumThreshold', 'Порог алюминиевый, м'],
+  ['sandwich', 'Сэндвич-панель, м²'],
 ] as const;
 
 interface ItemsPanelProps {
@@ -380,7 +386,7 @@ function ItemsPanel({ name, title, hint, valueLabel, empty }: ItemsPanelProps) {
               </>
             )}
             {name === 'profiles' ? (
-              <div className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {PROFILE_PRICES.map(([part, label]) => (
                   <div key={part}>
                     <FieldLabel htmlFor={`profiles.${i}.${part}`}>{label}</FieldLabel>

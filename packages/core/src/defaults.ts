@@ -14,6 +14,9 @@ export const DEFAULT_PRICES: PriceList = {
       doorFrame: lei(150),
       doorSash: lei(170),
       bead: lei(20),
+      threshold: lei(150),
+      aluminiumThreshold: lei(300),
+      sandwich: lei(450),
       active: true,
     },
     {
@@ -25,6 +28,9 @@ export const DEFAULT_PRICES: PriceList = {
       doorFrame: lei(180),
       doorSash: lei(200),
       bead: lei(25),
+      threshold: lei(180),
+      aluminiumThreshold: lei(300),
+      sandwich: lei(450),
       active: true,
     },
     {
@@ -36,6 +42,9 @@ export const DEFAULT_PRICES: PriceList = {
       doorFrame: lei(200),
       doorSash: lei(220),
       bead: lei(25),
+      threshold: lei(200),
+      aluminiumThreshold: lei(300),
+      sandwich: lei(450),
       active: true,
     },
     {
@@ -47,6 +56,9 @@ export const DEFAULT_PRICES: PriceList = {
       doorFrame: lei(250),
       doorSash: lei(280),
       bead: lei(30),
+      threshold: lei(250),
+      aluminiumThreshold: lei(300),
+      sandwich: lei(450),
       active: true,
     },
     {
@@ -58,6 +70,9 @@ export const DEFAULT_PRICES: PriceList = {
       doorFrame: lei(290),
       doorSash: lei(320),
       bead: lei(35),
+      threshold: lei(290),
+      aluminiumThreshold: lei(300),
+      sandwich: lei(450),
       active: true,
     },
   ],
@@ -170,9 +185,13 @@ export function createConfig(type: WindowTypeId, prices: PriceList): WindowConfi
   };
 }
 
-/** Another product type: takes its size and sashes, keeps the profile, glass, colour and extras. */
+/**
+ * Another product type: takes its size and sashes, keeps the profile, glass, colour and extras.
+ * Sizes of parts entered by hand are dropped.
+ */
 export function changeType(config: WindowConfig, type: WindowTypeId): WindowConfig {
   if (config.type === type) return config;
   const { width, height, sashes } = WINDOW_TYPES[type].defaults;
-  return { ...config, type, width, height, sashes: [...sashes] };
+  const { doorWidth, transomHeight, sideWidth, bottomHeight, ...rest } = config;
+  return { ...rest, type, width, height, sashes: [...sashes] };
 }
