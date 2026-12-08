@@ -17,14 +17,18 @@ describe('calcPosition', () => {
     const result = calcPosition(config('double', { width: 1300, height: 1400 }), prices);
     expect(result.areaM2).toBeCloseTo(1.82);
     expect(result.lines.map((l) => [l.key, l.amount])).toEqual([
-      ['base', lei(3185)], // 1.82 m² × 1750
+      ['frame', lei(756)], // 2 × (1.3 + 1.4) = 5.4 m × 140
+      ['impost', lei(196)], // one between the sashes, 1.4 m × 140
+      ['sash', lei(656)], // only the opening one: 2 × (0.65 + 1.4) = 4.1 m × 160
+      ['bead', lei(205)], // two glasses, 2 × 4.1 = 8.2 m × 25
+      ['glass', lei(1128)], // 2 × 0.91 = 1.82 m² × 620 = 1128.4
       ['fittings', lei(950)], // one tilt-and-turn sash
       ['sill', lei(588)], // 1.4 m × 420
       ['drain', lei(252)], // 1.4 m × 180
       ['net', lei(364)], // one opening sash, 0.65 × 1.4 = 0.91 m² × 400
       ['mount', lei(764)], // 1.82 m² × 420 = 764.4
     ]);
-    expect(result.unitPrice).toBe(lei(6103));
+    expect(result.unitPrice).toBe(lei(5859));
   });
 
   it('price × quantity always equals the total and lines always add up', () => {
@@ -42,7 +46,23 @@ describe('calcPosition', () => {
 
   it('adds the colour percent to the window and fittings only', () => {
     const c = config('double', { width: 1000, height: 1000, colorId: 'c1' });
-    expect(line(c, 'color')?.amount).toBe(lei((1750 + 950) * 0.2));
+    // frame 560, impost 140, sash 480, beads 150, glass 620, fittings 950
+    expect(line(c, 'color')?.amount).toBe(lei((560 + 140 + 480 + 150 + 620 + 950) * 0.2));
+  });
+
+  it('prices the door of a balcony block as a door, and a small glass as 0.3 m²', () => {
+    const keys = (c: WindowConfig) => calcPosition(c, prices).lines.map((l) => [l.key, l.qty]);
+    // The window of the block is fixed: no window sash, no imposts.
+    expect(keys(config('balconyBlock', { extras: NO_EXTRAS }))).toEqual([
+      ['frame', 5.066], // window 1.2 × 1.333
+      ['doorFrame', 5.9], // door 0.8 × 2.15
+      ['doorSash', 5.9],
+      ['bead', 10.966],
+      ['glass', 3.3196],
+      ['fittings', 1],
+    ]);
+    const small = config('single', { width: 400, height: 500, extras: NO_EXTRAS });
+    expect(line(small, 'glass')?.qty).toBe(0.3);
   });
 
   it('does not charge sill and drip for a door', () => {
@@ -86,9 +106,9 @@ describe('calcPosition', () => {
     expect(lines.find((l) => l.key === 'mount')).toMatchObject({ qty: 4, unit: 'm' }); // contour
     expect(lines.find((l) => l.key === 'net')).toMatchObject({ qty: 2, amount: lei(600) }); // sashes
     const rest = lines.filter((l) => l.key !== 'demount').reduce((sum, l) => sum + l.amount, 0);
-    expect(rest).toBe(lei(4150));
-    // 5% of the rest, 207.5 rounded to a whole leu
-    expect(lines.at(-1)).toMatchObject({ key: 'demount', unit: 'percent', amount: lei(208) });
+    expect(rest).toBe(lei(4830));
+    // 5% of the rest, 241.5 rounded to a whole leu
+    expect(lines.at(-1)).toMatchObject({ key: 'demount', unit: 'percent', amount: lei(242) });
   });
 
   it('counts fittings by the chosen unit and not at all when switched off', () => {
@@ -121,17 +141,19 @@ describe('calcPosition', () => {
     });
     const result = calcPosition(c, changed);
     expect(result.lines.map((l) => [l.key, l.name?.ru, l.amount])).toEqual([
-      ['base', undefined, lei(1750)], // 1 m² × 1750
+      ['frame', undefined, lei(560)], // 4 m × 140
+      ['bead', undefined, lei(100)], // 4 m × 25
+      ['glass', undefined, lei(620)], // 1 m² × 620
       ['work', 'Пена', lei(40)], // 4 m × 10
       ['work', 'Плёнка', lei(100)], // 1 m² × 100
       ['work', 'Сборка', lei(150)], // switched off, but chosen earlier
-      ['work', 'Работа', lei(204)], // 10% of 2040
+      ['work', 'Работа', lei(157)], // 10% of 1570
     ]);
   });
 
   it('leaves only the window itself when there are no extras and no opening sashes', () => {
     const c = config('single', { sashes: ['fixed'], extras: NO_EXTRAS });
-    expect(calcPosition(c, prices).lines.map((l) => l.key)).toEqual(['base']);
+    expect(calcPosition(c, prices).lines.map((l) => l.key)).toEqual(['frame', 'bead', 'glass']);
   });
 
   it('refuses an unknown profile instead of taking another one', () => {

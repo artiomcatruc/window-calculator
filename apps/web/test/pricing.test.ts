@@ -5,7 +5,7 @@ import { priceConfig, priceDraft } from '../src/state/use-pricing';
 
 const config = createConfig('double', DEFAULT_PRICES);
 const raised = structuredClone(DEFAULT_PRICES);
-raised.profiles.forEach((profile) => (profile.pricePerM2 += 50_000));
+raised.profiles.forEach((profile) => (profile.frame += 50_000));
 
 const item = { ...createItem('a', config, DEFAULT_PRICES), unitPrice: 500_000, total: 500_000 };
 const offer: Offer = {

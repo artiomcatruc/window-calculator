@@ -89,15 +89,20 @@ export type WindowConfig = z.infer<typeof windowConfigSchema>;
 
 const priceItem = { id: idSchema, name: localizedName, active: z.boolean() };
 
+/** Per running metre. An impost is priced as the frame it stands in. */
 export const profileSchema = z.object({
   ...priceItem,
   note: localizedNote,
-  pricePerM2: baniSchema,
+  frame: baniSchema,
+  sash: baniSchema,
+  doorFrame: baniSchema,
+  doorSash: baniSchema,
+  bead: baniSchema,
 });
 export const glassSchema = z.object({
   ...priceItem,
-  /** Added to the profile price; negative for glass cheaper than the standard one. */
-  pricePerM2: z.int().min(-100_000_000).max(100_000_000),
+  /** Per m² of each glass unit; a smaller one than 0.3 m² is counted as 0.3 m². */
+  pricePerM2: baniSchema,
 });
 export const colorSchema = z.object({ ...priceItem, percent: z.number().min(0).max(500) });
 export const workSchema = z.object({
@@ -117,38 +122,25 @@ const priceItems = <T extends z.ZodType<{ id: string; active: boolean }>>(item: 
     .refine(hasUniqueIds, 'Коды не должны повторяться')
     .refine(hasActive, 'Нужна хотя бы одна включённая строка');
 
-export const priceListSchema = z
-  .object({
-    profiles: priceItems(profileSchema),
-    glass: priceItems(glassSchema),
-    colors: priceItems(colorSchema),
-    /** Per opening sash; `door` is the door part, per piece. */
-    hardware: z.object({ turn: baniSchema, tiltTurn: baniSchema, door: baniSchema }),
-    /** Built-in rows: price of one unit, or hundredths of a percent. */
-    extras: z.record(z.enum(EXTRAS), baniSchema),
-    /** Name, unit and visibility of fittings and built-in rows; a missing one is the usual one. */
-    rows: z
-      .partialRecord(
-        z.enum(BUILTIN_ROWS),
-        z.object({ name: localizedName, unit: z.enum(WORK_UNITS), active: z.boolean() }),
-      )
-      .optional(),
-    /** Own rows of works and extras. Missing in price lists saved before they existed. */
-    works: z.array(workSchema).refine(hasUniqueIds, 'Коды не должны повторяться').optional(),
-    terms: z.object({ validDays: z.int().min(1).max(365), note: localizedNote }),
-  })
-  .superRefine((prices, ctx) => {
-    const cheapestProfile = Math.min(...prices.profiles.map((p) => p.pricePerM2));
-    prices.glass.forEach((glass, i) => {
-      if (cheapestProfile + glass.pricePerM2 < 0) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['glass', i, 'pricePerM2'],
-          message: 'Цена за м² получается отрицательной',
-        });
-      }
-    });
-  });
+export const priceListSchema = z.object({
+  profiles: priceItems(profileSchema),
+  glass: priceItems(glassSchema),
+  colors: priceItems(colorSchema),
+  /** Per opening sash; `door` is the door part, per piece. */
+  hardware: z.object({ turn: baniSchema, tiltTurn: baniSchema, door: baniSchema }),
+  /** Built-in rows: price of one unit, or hundredths of a percent. */
+  extras: z.record(z.enum(EXTRAS), baniSchema),
+  /** Name, unit and visibility of fittings and built-in rows; a missing one is the usual one. */
+  rows: z
+    .partialRecord(
+      z.enum(BUILTIN_ROWS),
+      z.object({ name: localizedName, unit: z.enum(WORK_UNITS), active: z.boolean() }),
+    )
+    .optional(),
+  /** Own rows of works and extras. Missing in price lists saved before they existed. */
+  works: z.array(workSchema).refine(hasUniqueIds, 'Коды не должны повторяться').optional(),
+  terms: z.object({ validDays: z.int().min(1).max(365), note: localizedNote }),
+});
 export type PriceList = z.infer<typeof priceListSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type Glass = z.infer<typeof glassSchema>;

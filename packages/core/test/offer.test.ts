@@ -13,7 +13,7 @@ import { config, copyPrices, prices } from './helpers';
 
 const raised = () => {
   const next = copyPrices();
-  next.profiles.forEach((p) => (p.pricePerM2 += lei(500)));
+  next.profiles.forEach((p) => (p.frame += lei(500)));
   return next;
 };
 
@@ -84,7 +84,8 @@ describe('repriceOffer', () => {
     const result = repriceOffer(items, 10, raised());
     if (!result.ok) throw new Error('expected ok');
     expect(result.before).toEqual(offerTotals(items, 10));
-    expect(result.after.subtotal - result.before.subtotal).toBe(lei(910 * 2)); // 1.82 × 500 × 2
+    // frame 5.4 m and impost 1.4 m, 500 lei more a metre, two pieces
+    expect(result.after.subtotal - result.before.subtotal).toBe(lei(6.8 * 500 * 2));
     expect(items).toEqual(frozen);
   });
 

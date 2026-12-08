@@ -33,10 +33,13 @@ const toConfig = (c: (typeof cases)[number]): WindowConfig => ({
   room: '',
 });
 
-/** The client asked to count these differently from the template. */
-const CHANGED: string[] = ['net', 'demount'];
+/**
+ * Lines still counted as in the template. The window itself is priced by parts now, so its
+ * colour differs too; net and demount are counted as the client asked.
+ */
+const KEPT: string[] = ['fittings', 'sill', 'drain', 'slopes', 'mount'];
 const kept = <T extends readonly [string, unknown]>(lines: T[]) =>
-  lines.filter(([key]) => !CHANGED.includes(key));
+  lines.filter(([key]) => KEPT.includes(key));
 
 describe('same prices as the original template, line by line', () => {
   it('covers all six products', () => {

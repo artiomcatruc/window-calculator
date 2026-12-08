@@ -107,14 +107,21 @@ function PricesForm({ prices }: { prices: PriceList }) {
           <ItemsPanel
             name="profiles"
             title="Профили"
-            valueLabel="Лей за м²"
-            empty={{ note: { ru: '', ro: '' }, pricePerM2: 0 }}
+            hint="Лей за метр. Импост считается по цене рамы"
+            empty={{
+              note: { ru: '', ro: '' },
+              frame: 0,
+              sash: 0,
+              doorFrame: 0,
+              doorSash: 0,
+              bead: 0,
+            }}
           />
           <ItemsPanel
             name="glass"
             title="Стеклопакеты"
-            hint="Добавляется к цене профиля; со знаком минус — дешевле обычного"
-            valueLabel="± лей за м²"
+            hint="Стеклопакет меньше 0,3 м² считается как 0,3 м²"
+            valueLabel="Лей за м²"
             empty={{ pricePerM2: 0 }}
           />
           <ItemsPanel name="colors" title="Цвет" valueLabel="Надбавка, %" empty={{ percent: 0 }} />
@@ -307,11 +314,20 @@ function PriceCell(props: { name: NumberPath; label: string; unit: WorkUnit }) {
   );
 }
 
+const PROFILE_PRICES = [
+  ['frame', 'Рама окна, м'],
+  ['sash', 'Створка окна, м'],
+  ['doorFrame', 'Рама двери, м'],
+  ['doorSash', 'Створка двери, м'],
+  ['bead', 'Штапик, м'],
+] as const;
+
 interface ItemsPanelProps {
   name: 'profiles' | 'glass' | 'colors';
   title: string;
   hint?: string;
-  valueLabel: string;
+  /** Label of the single price; profiles have several, per metre. */
+  valueLabel?: string;
   empty: object;
 }
 
@@ -363,13 +379,24 @@ function ItemsPanel({ name, title, hint, valueLabel, empty }: ItemsPanelProps) {
                 </Cell>
               </>
             )}
-            <Cell label={valueLabel} className="md:col-start-3 md:row-start-1">
-              {name === 'colors' ? (
-                <ScaledInput name={`colors.${i}.percent`} scale={1} />
-              ) : (
-                <MoneyInput name={`${name}.${i}.pricePerM2`} />
-              )}
-            </Cell>
+            {name === 'profiles' ? (
+              <div className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {PROFILE_PRICES.map(([part, label]) => (
+                  <div key={part}>
+                    <FieldLabel htmlFor={`profiles.${i}.${part}`}>{label}</FieldLabel>
+                    <MoneyInput name={`profiles.${i}.${part}`} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Cell label={valueLabel ?? ''} className="md:col-start-3 md:row-start-1">
+                {name === 'colors' ? (
+                  <ScaledInput name={`colors.${i}.percent`} scale={1} />
+                ) : (
+                  <MoneyInput name={`${name}.${i}.pricePerM2`} />
+                )}
+              </Cell>
+            )}
             <Controller
               control={control as Control<PriceList>}
               name={`${name}.${i}.active`}
@@ -418,6 +445,7 @@ function Cell(props: { label: string; className?: string; children: ReactNode })
 type NumberPath = Extract<
   FieldPath<PriceList>,
   | `${string}.pricePerM2`
+  | `profiles.${number}.${(typeof PROFILE_PRICES)[number][0]}`
   | `${string}.percent`
   | `${string}.price`
   | `hardware.${string}`

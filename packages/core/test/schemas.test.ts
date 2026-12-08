@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   changeType,
   discountSchema,
-  lei,
   priceListSchema,
   WINDOW_TYPE_IDS,
   windowConfigSchema,
@@ -80,13 +79,13 @@ describe('priceListSchema', () => {
   it('rejects negative prices, duplicate ids and a list with nothing to choose', () => {
     const negative = copyPrices();
     negative.extras.mount = -1;
-    const cheapGlass = copyPrices();
-    cheapGlass.glass[0]!.pricePerM2 = lei(-1451);
+    const negativeGlass = copyPrices();
+    negativeGlass.glass[0]!.pricePerM2 = -1;
     const duplicate = copyPrices();
     duplicate.colors[1]!.id = 'c0';
     const nothing = copyPrices();
     nothing.glass.forEach((g) => (g.active = false));
-    for (const list of [negative, cheapGlass, duplicate, nothing]) {
+    for (const list of [negative, negativeGlass, duplicate, nothing]) {
       expect(priceListSchema.safeParse(list).success).toBe(false);
     }
   });

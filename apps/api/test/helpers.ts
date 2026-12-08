@@ -105,6 +105,6 @@ export function offerInput(
 
 export function raisedPrices(): PriceList {
   const prices = structuredClone(DEFAULT_PRICES);
-  prices.profiles.forEach((profile) => (profile.pricePerM2 += 50_000));
+  prices.profiles.forEach((profile) => (profile.frame += 50_000));
   return prices;
 }

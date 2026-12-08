@@ -109,7 +109,8 @@ describe('position text', () => {
           'ru',
         ),
       );
-    expect(details('base')).toBe('1,82 м² × 1 750');
+    expect(details('frame')).toBe('5,40 м × 140');
+    expect(details('glass')).toBe('1,82 м² × 620');
     expect(details('fittings')).toBe('1 шт.');
     expect(details('color')).toBe('+20%');
     expect(details('sill')).toBe('1,40 м × 420');
@@ -176,9 +177,9 @@ describe('offerMessage', () => {
         'Здравствуйте, Тест Клиент!',
         '',
         'Направляем коммерческое предложение № 2026-001 от 03.12.2026:',
-        '1. Двухстворчатое окно, 1300×1400 мм — 2 шт. — 12 206 лей',
+        '1. Двухстворчатое окно, 1300×1400 мм — 2 шт. — 11 718 лей',
         'Скидка 10%',
-        'Итого: 10 985 лей',
+        'Итого: 10 546 лей',
         '',
         'Предложение действительно до 17.12.2026. PDF во вложении.',
       ].join('\n'),
@@ -190,7 +191,7 @@ describe('offerMessage', () => {
       offerMessage({ ...offer, discountPct: 0, totals: offerTotals(items, 0) }, 'ro'),
     );
     expect(text).toContain('Vă trimitem oferta comercială nr. 2026-001 din 03.12.2026:');
-    expect(text).toContain('Total: 12 206 lei');
+    expect(text).toContain('Total: 11 718 lei');
     expect(text).not.toContain('Reducere');
   });
 

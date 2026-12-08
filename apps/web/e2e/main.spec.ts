@@ -36,21 +36,21 @@ test('from a client to a PDF', async ({ page }, info) => {
   await addClient(page, name);
 
   await page.goto('/');
-  expect(await price(page)).toBe('6 103 лей');
+  expect(await price(page)).toBe('5 859 лей');
   const assembly = page.getByRole('checkbox', { name: 'Сборка' });
   await assembly.click();
-  await expect(page.getByTestId('price')).toHaveText(/6.253.лей/);
+  await expect(page.getByTestId('price')).toHaveText(/6.009.лей/);
   await assembly.click();
-  await expect(page.getByTestId('price')).toHaveText(/6.103.лей/);
+  await expect(page.getByTestId('price')).toHaveText(/5.859.лей/);
   await page.getByLabel('Ширина').fill('1500');
-  expect(await price(page)).not.toBe('6 103 лей');
+  expect(await price(page)).not.toBe('5 859 лей');
   await page.getByLabel('Ширина').fill('1300');
   await addButton(page).click();
   await page.getByRole('button', { name: 'Балконный блок' }).click();
   await addButton(page).click();
-  expect(await total(page)).toBe('17 624 лей');
+  expect(await total(page)).toBe('16 854 лей');
   await page.getByRole('button', { name: '20%', exact: true }).click();
-  expect(await total(page)).toBe('14 099 лей');
+  expect(await total(page)).toBe('13 483 лей');
 
   await page.getByRole('button', { name: 'Сохранить оферту' }).click();
   await expect(page.getByText('Выберите клиента').first()).toBeVisible();
@@ -58,8 +58,8 @@ test('from a client to a PDF', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Сохранить оферту' }).click();
 
   await expect(page.getByRole('heading', { name: /^Оферта 2\d{3}-\d{3}$/ })).toBeVisible();
-  await expect(page.getByText(/14.099.лей/).first()).toBeVisible();
-  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Итого: 14.099.лей/);
+  await expect(page.getByText(/13.483.лей/).first()).toBeVisible();
+  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Итого: 13.483.лей/);
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Скачать PDF', exact: true }).click();
@@ -70,7 +70,7 @@ test('from a client to a PDF', async ({ page }, info) => {
   expect(bytes.length).toBeGreaterThan(10_000);
 
   await page.getByRole('radio', { name: 'Română' }).click();
-  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Total: 14.099.lei/);
+  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Total: 13.483.lei/);
   await expect(page.getByText('Ofertă comercială nr.').first()).toBeVisible();
 
   await page.goto('/offers');

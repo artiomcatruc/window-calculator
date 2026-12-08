@@ -14,10 +14,16 @@ import {
   type WindowConfig,
   type WorkUnit,
 } from './schemas';
-import { areaMm2, WINDOW_TYPES } from './window-types';
+import { areaMm2, type Rect, WINDOW_TYPES } from './window-types';
 
-/** `work` is an own row of the price list; its line carries the row's name. */
-export type PriceLineKey = 'base' | 'fittings' | 'color' | Extra | 'work';
+/** Parts of the window itself, priced per running metre, and its glass per m². */
+export type WindowPart = 'frame' | 'impost' | 'sash' | 'doorFrame' | 'doorSash' | 'bead' | 'glass';
+
+/**
+ * `work` is an own row of the price list; its line carries the row's name.
+ * `base` is in offers saved when the window was priced per m² as a whole.
+ */
+export type PriceLineKey = 'base' | WindowPart | 'fittings' | 'color' | Extra | 'work';
 export type PriceUnit = 'm2' | 'm' | 'pcs' | 'percent';
 
 export interface PriceLine {
@@ -136,15 +142,39 @@ interface Row {
   name?: LocalizedText;
 }
 
+/** A glass unit smaller than this is charged as this, in mm². */
+const MIN_GLASS_MM2 = 300_000;
+
+const perimeter = (rect: Rect) => Math.round(2 * (rect.width + rect.height));
+
 /**
- * Price of the window itself: area × (profile + glass per m²).
- *
- * This is the only place that knows the pricing method. If the real price list turns out
- * to be per running metre or a width × height table, only this function changes.
+ * The window itself by the sizes of the product, without the thickness of the profile: frames
+ * by their perimeter, imposts by their length, opening sashes by their perimeter, glazing beads
+ * by the perimeter of each glass, in mm; glass by the area of each unit, at least 0.3 m², in mm².
  */
-function basePrice(area: number, { profile, glass }: PriceItems) {
-  const rate = profile.pricePerM2 + glass.pricePerM2;
-  return { qty: area / MM2_IN_M2, unit: 'm2' as const, rate, raw: (area * rate) / MM2_IN_M2 };
+function measureWindow(config: WindowConfig): Record<WindowPart, number> {
+  const { frames, panels } = WINDOW_TYPES[config.type].layout(config.width, config.height);
+  const parts = { frame: 0, impost: 0, sash: 0, doorFrame: 0, doorSash: 0, bead: 0, glass: 0 };
+  for (const frame of frames) {
+    const inside = panels.filter((p) => p.x >= frame.x && p.x < frame.x + frame.width);
+    // Every inner edge is shared by two panels, the outer edges are the frame itself.
+    const imposts = (inside.reduce((sum, p) => sum + perimeter(p), 0) - perimeter(frame)) / 2;
+    // Imposts are priced as their frame; a door frame has its own price.
+    if (inside.some((p) => p.door)) {
+      parts.doorFrame += perimeter(frame) + imposts;
+    } else {
+      parts.frame += perimeter(frame);
+      parts.impost += imposts;
+    }
+  }
+  for (const panel of panels) {
+    if (panel.sash !== null && config.sashes[panel.sash] !== 'fixed') {
+      parts[panel.door ? 'doorSash' : 'sash'] += perimeter(panel);
+    }
+    parts.bead += perimeter(panel);
+    parts.glass += Math.max(Math.round(panel.width * panel.height), MIN_GLASS_MM2);
+  }
+  return parts;
 }
 
 export function calcPosition(config: WindowConfig, prices: PriceList): PositionPrice {
@@ -161,7 +191,10 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
     rate: Bani | null,
     raw = qty * (rate ?? 0),
     name?: LocalizedText,
-  ) => lines.push({ key, ...(name && { name }), qty, unit, rate, amount: roundToLei(raw) });
+  ) => {
+    lines.push({ key, ...(name && { name }), qty, unit, rate, amount: roundToLei(raw) });
+    return raw;
+  };
 
   // Multiplied in mm and mm², then divided: whole numbers keep the rounding exact.
   const addMetres = (key: PriceLineKey, mm: number, rate: Bani, name?: LocalizedText) =>
@@ -169,8 +202,21 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   const addArea = (key: PriceLineKey, mm2: number, rate: Bani, name?: LocalizedText) =>
     add(key, mm2 / MM2_IN_M2, 'm2', rate, (mm2 * rate) / MM2_IN_M2, name);
 
-  const base = basePrice(area, items);
-  add('base', base.qty, base.unit, base.rate, base.raw);
+  const { profile, glass } = items;
+  const parts = measureWindow(config);
+  const rates: Record<Exclude<WindowPart, 'glass'>, Bani> = {
+    frame: profile.frame,
+    impost: profile.frame,
+    sash: profile.sash,
+    doorFrame: profile.doorFrame,
+    doorSash: profile.doorSash,
+    bead: profile.bead,
+  };
+  let windowRaw = 0;
+  for (const [part, rate] of Object.entries(rates) as [keyof typeof rates, Bani][]) {
+    if (parts[part] > 0) windowRaw += addMetres(part, parts[part], rate);
+  }
+  windowRaw += addArea('glass', parts.glass, glass.pricePerM2);
 
   const opening = config.sashes.filter((sash) => sash !== 'fixed');
   const { panels } = type.layout(config.width, config.height);
@@ -201,7 +247,7 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   if (fittings > 0) add('fittings', opening.length, 'pcs', null, fittings);
 
   const { percent } = items.color;
-  if (percent > 0) add('color', percent, 'percent', null, ((base.raw + fittings) * percent) / 100);
+  if (percent > 0) add('color', percent, 'percent', null, ((windowRaw + fittings) * percent) / 100);
 
   // Works and extras. By default a row takes the outer contour, the area of the frames
   // and one piece per product; sill, drip, slopes and the net measure their own.

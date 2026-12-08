@@ -41,6 +41,13 @@ export const offerClientSchema = z.object({
 const priceLineSchema = z.object({
   key: z.enum([
     'base',
+    'frame',
+    'impost',
+    'sash',
+    'doorFrame',
+    'doorSash',
+    'bead',
+    'glass',
     'fittings',
     'color',
     'mount',
