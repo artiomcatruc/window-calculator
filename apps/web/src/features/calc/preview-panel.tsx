@@ -1,13 +1,18 @@
 import {
+  findPriceItems,
   formatMoney,
   formatNumber,
+  hasDoor,
   lineDetails,
   type PriceLine,
+  positionTitle,
   type PriceList,
+  sashesText,
   SIZE_LIMITS,
   sizeWarnings,
   TYPICAL_SIZE,
   type WindowConfig,
+  WINDOW_TYPES,
 } from '@wc/core';
 import { Check, Plus } from 'lucide-react';
 import { useMemo } from 'react';
@@ -63,6 +68,7 @@ export function PreviewPanel({ prices }: { prices: PriceList }) {
                 {TYPICAL_SIZE[side].max} мм — проверьте замер
               </p>
             ))}
+            <Facts config={config} prices={prices} />
             <div className="mt-3 hidden md:block">
               <PriceLines lines={result.price.lines} />
             </div>
@@ -88,6 +94,32 @@ export function PreviewPanel({ prices }: { prices: PriceList }) {
         <Actions result={result} short />
       </div>
     </>
+  );
+}
+
+/** What the product is made of: everything set in the constructor, at a glance. */
+function Facts({ config, prices }: { config: WindowConfig; prices: PriceList }) {
+  const { profile, glass, color } = findPriceItems(config, prices);
+  const facts: [string, string][] = [
+    ['Изделие', positionTitle(config, 'ru')],
+    ['Профиль', [profile.name.ru, profile.note.ru].filter(Boolean).join(' — ')],
+    ['Стеклопакет', glass.name.ru],
+    ['Цвет', color.percent > 0 ? `${color.name.ru} (+${color.percent}%)` : color.name.ru],
+    ['Створки', sashesText(config, 'ru')],
+  ];
+  if (WINDOW_TYPES[config.type].parts.includes('bottomHeight')) {
+    facts.push(['Низ двери', ru.doorBottoms[config.doorBottom ?? 'glass']]);
+  }
+  if (hasDoor(config)) facts.push(['Порог', ru.thresholds[config.threshold ?? 'standard']]);
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+      {facts.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

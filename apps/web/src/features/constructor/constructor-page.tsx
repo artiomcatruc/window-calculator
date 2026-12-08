@@ -5,6 +5,7 @@ import {
   cellRects,
   changeType,
   formatMoney,
+  hasDoor,
   type Opening,
   type PriceList,
   removeSection,
@@ -27,11 +28,12 @@ import { Sketch } from '@/components/sketch';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HistoryButtons, useHistoryKeys } from '@/features/calc/calc-page';
-import { Choice, Row, TypeButton, TypeSketch } from '@/features/calc/config-form';
+import { TypeButton, TypeSketch } from '@/features/calc/config-form';
 import { drawable } from '@/features/calc/preview-panel';
 import { cn } from '@/lib/utils';
 import { endGroup, useDraft } from '@/state/draft';
 import { priceConfig, useActivePrices } from '@/state/use-pricing';
+import { Choice, PriceSelect, Row } from './fields';
 
 /** Ready products to start from: everything with one frame. */
 const TEMPLATES = (Object.keys(WINDOW_TYPES) as WindowTypeId[]).filter(
@@ -108,6 +110,7 @@ function Editor({ config, design, prices }: EditorProps) {
 
       <Panel className="space-y-5">
         <Sizes config={config} />
+        <Materials config={config} prices={prices} />
         <PartForm config={config} design={design} path={path} onChoose={setChosen} />
         <Templates config={config} onChoose={setChosen} />
       </Panel>
@@ -236,6 +239,44 @@ function Sizes({ config }: { config: WindowConfig }) {
   );
 }
 
+/** Profile, glass, colour and threshold of the whole product. */
+function Materials({ config, prices }: { config: WindowConfig; prices: PriceList }) {
+  const patch = useDraft((draft) => draft.patchConfig);
+  return (
+    <div className="space-y-3">
+      <PriceSelect
+        id="d-profile"
+        label="Профиль"
+        items={prices.profiles}
+        value={config.profileId}
+        onChange={(profileId) => patch({ profileId })}
+      />
+      <PriceSelect
+        id="d-glass"
+        label="Стеклопакет"
+        items={prices.glass}
+        value={config.glassId}
+        onChange={(glassId) => patch({ glassId })}
+      />
+      <PriceSelect
+        id="d-color"
+        label="Цвет"
+        items={prices.colors}
+        value={config.colorId}
+        onChange={(colorId) => patch({ colorId })}
+      />
+      {hasDoor(config) && (
+        <Choice
+          label="Порог"
+          value={config.threshold ?? 'standard'}
+          names={{ standard: 'Обычный', aluminium: 'Алюминиевый' }}
+          onChange={(threshold) => patch({ threshold })}
+        />
+      )}
+    </div>
+  );
+}
+
 /** Three long names in a row do not fit on a phone. */
 const OPENING_NAMES: Record<Opening, string> = {
   fixed: 'Глухая',
@@ -355,9 +396,6 @@ function PartForm({ config, design, path, onChoose }: PartFormProps) {
         <SectionSizes config={config} design={design} at={parentAt} current={path.at(-1)} />
       )}
       {cell.split && <SectionSizes config={config} design={design} at={path} />}
-      <p className="text-sm text-muted-foreground">
-        Профиль, стеклопакет, цвет, порог и работы выбираются в расчёте.
-      </p>
     </div>
   );
 }

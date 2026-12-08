@@ -20,12 +20,11 @@ export const positionTitle = (config: WindowConfig, lang: Lang): string => {
 const lowerFirst = (text: string) =>
   /^\p{Lu}\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
-export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang): string {
+/** "глухая / поворотно-откидная"; a drawn product names every part from the left. */
+export function sashesText(config: WindowConfig, lang: Lang): string {
   const t = DICTIONARIES[lang];
-  const { profile, glass, color } = findPriceItems(config, prices);
   const isBlock = config.type === 'balconyBlock';
-  // A drawn product names every part from the left, doors as doors.
-  const sashes = (
+  return (
     config.type === 'custom'
       ? layoutOf(config).panels.map((p) =>
           p.door ? `${t.spec.door} ${t.openings[p.opening]}` : t.openings[p.opening],
@@ -36,6 +35,12 @@ export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang
             : t.openings[opening],
         )
   ).join(' / ');
+}
+
+export function positionSpec(config: WindowConfig, prices: PriceList, lang: Lang): string {
+  const t = DICTIONARIES[lang];
+  const { profile, glass, color } = findPriceItems(config, prices);
+  const sashes = sashesText(config, lang);
   const included = [
     ...activeExtras(config).map((extra) =>
       lowerFirst(pickText(builtinRow(prices, extra).name, lang)),

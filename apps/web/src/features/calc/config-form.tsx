@@ -1,51 +1,34 @@
 import {
   builtinRow,
-  DOOR_BOTTOMS,
   EXTRAS,
   type Extra,
-  hasDoor,
   hasSill,
-  type Hinge,
   layoutOf,
-  type LocalizedText,
-  type Opening,
-  PART_NAMES,
-  partSize,
   type PriceList,
-  THRESHOLDS,
   type WindowConfig,
   WINDOW_TYPES,
   type WindowTypeId,
 } from '@wc/core';
 import { Minus, PencilRuler, Plus } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { FieldLabel, ru } from '@/components/common';
 import { NumberInput } from '@/components/number-input';
 import { Sketch } from '@/components/sketch';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { endGroup, useDraft } from '@/state/draft';
 
-const ON = 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
-
+/**
+ * What is chosen for a position in the calculation: a product to start from, works, quantity
+ * and room. Sizes, openings, profile, glass, colour and threshold are set in the constructor.
+ */
 export function ConfigForm({ prices }: { prices: PriceList }) {
   const config = useDraft((draft) => draft.config);
   const patch = useDraft((draft) => draft.patchConfig);
-  const type = WINDOW_TYPES[config.type];
 
-  const setSash = (index: number, opening: Opening) =>
-    patch({ sashes: config.sashes.map((sash, i) => (i === index ? opening : sash)) });
   const setExtra = (extra: Extra, on: boolean) =>
     patch({ extras: { ...config.extras, [extra]: on } });
   const chosen = config.works ?? [];
@@ -63,134 +46,10 @@ export function ConfigForm({ prices }: { prices: PriceList }) {
       (builtinRow(prices, extra).active || config.extras[extra]) &&
       (sill || (extra !== 'sill' && extra !== 'drain')),
   );
-  const ownHinge = type.sashes.some((sash) => sash.hinge === 'user');
 
   return (
     <div className="space-y-5">
       <TypePicker />
-
-      <div className="grid grid-cols-2 gap-3">
-        {(['width', 'height'] as const).map((side) => (
-          <div key={side}>
-            <FieldLabel htmlFor={`f-${side}`}>{side === 'width' ? 'Ширина' : 'Высота'}</FieldLabel>
-            <NumberInput
-              id={`f-${side}`}
-              suffix="мм"
-              value={config[side]}
-              onChange={(value) => patch({ [side]: value }, side)}
-              onBlur={endGroup}
-            />
-          </div>
-        ))}
-      </div>
-
-      {type.parts.length > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          {type.parts.map((part) => (
-            <div key={part}>
-              <FieldLabel htmlFor={`f-${part}`}>{PART_NAMES[part]}</FieldLabel>
-              <NumberInput
-                id={`f-${part}`}
-                suffix="мм"
-                value={partSize(config, part)}
-                onChange={(value) => patch({ [part]: value }, part)}
-                onBlur={endGroup}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {config.type === 'custom' && (
-        <Button variant="outline" className="w-full" asChild>
-          <Link to="/constructor">
-            <PencilRuler /> Изменить в конструкторе
-          </Link>
-        </Button>
-      )}
-
-      <div className="space-y-2">
-        {type.sashes.length > 0 && <FieldLabel>Открывание створок</FieldLabel>}
-        {type.sashes.map((sash, i) => (
-          <Row key={i} label={ru.sashRoles[sash.role]}>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              spacing={0}
-              className="w-full"
-              value={config.sashes[i]}
-              aria-label={ru.sashRoles[sash.role]}
-              onValueChange={(value) => value && setSash(i, value as Opening)}
-            >
-              {sash.openings.map((opening) => (
-                <ToggleGroupItem key={opening} value={opening} className={cn('flex-1', ON)}>
-                  <OpeningName opening={opening} short={sash.openings.length > 2} />
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </Row>
-        ))}
-        {ownHinge && (
-          <Row label="Петли">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              spacing={0}
-              className="w-full"
-              value={config.hinge}
-              aria-label="Петли"
-              onValueChange={(value) => value && patch({ hinge: value as Hinge })}
-            >
-              <ToggleGroupItem value="left" className={cn('flex-1', ON)}>
-                Слева
-              </ToggleGroupItem>
-              <ToggleGroupItem value="right" className={cn('flex-1', ON)}>
-                Справа
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </Row>
-        )}
-        {type.parts.includes('bottomHeight') && (
-          <Choice
-            label="Низ двери"
-            value={config.doorBottom ?? 'glass'}
-            names={DOOR_BOTTOM_NAMES}
-            onChange={(doorBottom) => patch({ doorBottom })}
-          />
-        )}
-        {hasDoor(config) && (
-          <Choice
-            label="Порог"
-            value={config.threshold ?? 'standard'}
-            names={THRESHOLD_NAMES}
-            onChange={(threshold) => patch({ threshold })}
-          />
-        )}
-      </div>
-
-      <div className="space-y-3">
-        <PriceSelect
-          id="f-profile"
-          label="Профиль"
-          items={prices.profiles}
-          value={config.profileId}
-          onChange={(profileId) => patch({ profileId })}
-        />
-        <PriceSelect
-          id="f-glass"
-          label="Стеклопакет"
-          items={prices.glass}
-          value={config.glassId}
-          onChange={(glassId) => patch({ glassId })}
-        />
-        <PriceSelect
-          id="f-color"
-          label="Цвет"
-          items={prices.colors}
-          value={config.colorId}
-          onChange={(colorId) => patch({ colorId })}
-        />
-      </div>
 
       <div>
         <FieldLabel>Работы и комплектация</FieldLabel>
@@ -294,67 +153,8 @@ function CheckRow({ checked, disabled = false, onChange, children }: CheckRowPro
   );
 }
 
-export function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid items-center gap-1 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-3">
-      <span className="text-sm font-medium">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-const DOOR_BOTTOM_NAMES: Record<(typeof DOOR_BOTTOMS)[number], string> = {
-  glass: 'Стекло',
-  sandwich: 'Сэндвич-панель',
-};
-const THRESHOLD_NAMES: Record<(typeof THRESHOLDS)[number], string> = {
-  standard: 'Обычный',
-  aluminium: 'Алюминиевый',
-};
-
-interface ChoiceProps<T extends string> {
-  label: string;
-  value: T;
-  names: Record<T, string>;
-  onChange: (value: T) => void;
-}
-
-export function Choice<T extends string>({ label, value, names, onChange }: ChoiceProps<T>) {
-  return (
-    <Row label={label}>
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        spacing={0}
-        className="w-full"
-        value={value}
-        aria-label={label}
-        onValueChange={(next) => next && onChange(next as T)}
-      >
-        {(Object.keys(names) as T[]).map((key) => (
-          <ToggleGroupItem key={key} value={key} className={cn('flex-1', ON)}>
-            {names[key]}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </Row>
-  );
-}
-
-const OPENING_NAMES: Record<Opening, string> = {
-  fixed: 'Глухая',
-  turn: 'Поворотная',
-  tiltTurn: 'Поворотно-откидная',
-};
-
-/** Three long names in a row do not fit. */
-function OpeningName({ opening, short }: { opening: Opening; short: boolean }) {
-  const name = OPENING_NAMES[opening];
-  return short && opening === 'tiltTurn' ? <span title={name}>Пов.-откидная</span> : name;
-}
-
-/** The usual products; the rest, doors with a transom or a side panel among them, are drawn. */
-const PICKER_TYPES: WindowTypeId[] = ['single', 'double', 'triple', 'balconyDoor', 'balconyBlock'];
+/** A window and a door to start from; everything else is drawn in the constructor. */
+const PICKER_TYPES: WindowTypeId[] = ['double', 'door'];
 
 function TypePicker() {
   const current = useDraft((draft) => draft.config.type);
@@ -382,6 +182,9 @@ function TypePicker() {
           Конструктор
         </TypeButton>
       </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Размеры, открывание, профиль, стеклопакет, цвет и порог меняются в конструкторе.
+      </p>
     </div>
   );
 }
@@ -431,46 +234,3 @@ const PREVIEW: WindowConfig = {
   qty: 1,
   room: '',
 };
-
-interface PriceSelectProps {
-  id: string;
-  label: string;
-  items: {
-    id: string;
-    name: LocalizedText;
-    note?: LocalizedText;
-    percent?: number;
-    active: boolean;
-  }[];
-  value: string;
-  onChange: (id: string) => void;
-}
-
-function PriceSelect({ id, label, items, value, onChange }: PriceSelectProps) {
-  // Switched off items stay visible only where they are already chosen.
-  const visible = items.filter((item) => item.active || item.id === value);
-  const known = visible.some((item) => item.id === value);
-  return (
-    <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={known ? value : ''} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full" aria-invalid={!known}>
-          <SelectValue placeholder="Выберите" />
-        </SelectTrigger>
-        <SelectContent>
-          {visible.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              <span>
-                {item.name.ru}
-                {item.note?.ru && <span className="text-muted-foreground"> — {item.note.ru}</span>}
-                {item.percent ? (
-                  <span className="text-muted-foreground"> (+{item.percent}%)</span>
-                ) : null}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}

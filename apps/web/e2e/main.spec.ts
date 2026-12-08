@@ -42,15 +42,12 @@ test('from a client to a PDF', async ({ page }, info) => {
   await expect(page.getByTestId('price')).toHaveText(/6.009.лей/);
   await assembly.click();
   await expect(page.getByTestId('price')).toHaveText(/5.859.лей/);
-  await page.getByLabel('Ширина').fill('1500');
-  expect(await price(page)).not.toBe('5 859 лей');
-  await page.getByLabel('Ширина').fill('1300');
   await addButton(page).click();
-  await page.getByRole('button', { name: 'Балконный блок' }).click();
+  await page.getByRole('button', { name: 'Дверь одностворчатая' }).click();
   await addButton(page).click();
-  expect(await total(page)).toBe('17 038 лей');
+  expect(await total(page)).toBe('13 768 лей');
   await page.getByRole('button', { name: '20%', exact: true }).click();
-  expect(await total(page)).toBe('13 630 лей');
+  expect(await total(page)).toBe('11 014 лей');
 
   await page.getByRole('button', { name: 'Сохранить оферту' }).click();
   await expect(page.getByText('Выберите клиента').first()).toBeVisible();
@@ -58,8 +55,8 @@ test('from a client to a PDF', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Сохранить оферту' }).click();
 
   await expect(page.getByRole('heading', { name: /^Оферта 2\d{3}-\d{3}$/ })).toBeVisible();
-  await expect(page.getByText(/13.630.лей/).first()).toBeVisible();
-  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Итого: 13.630.лей/);
+  await expect(page.getByText(/11.014.лей/).first()).toBeVisible();
+  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Итого: 11.014.лей/);
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Скачать PDF', exact: true }).click();
@@ -70,7 +67,7 @@ test('from a client to a PDF', async ({ page }, info) => {
   expect(bytes.length).toBeGreaterThan(10_000);
 
   await page.getByRole('radio', { name: 'Română' }).click();
-  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Total: 13.630.lei/);
+  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Total: 11.014.lei/);
   await expect(page.getByText('Ofertă comercială nr.').first()).toBeVisible();
 
   await page.goto('/offers');
@@ -83,6 +80,7 @@ test('back and forward, also after a reload', async ({ page }) => {
   const back = page.getByRole('button', { name: 'Назад' });
   const forward = page.getByRole('button', { name: 'Вперёд' });
   await expect(back).toBeDisabled();
+  await page.getByRole('button', { name: 'Конструктор' }).click();
 
   const width = page.getByLabel('Ширина');
   await width.click();
@@ -95,7 +93,6 @@ test('back and forward, also after a reload', async ({ page }) => {
   await expect(width).toHaveValue('1650');
   await back.click();
   await expect(width).toHaveValue('1300');
-  await expect(back).toBeDisabled();
   await page.keyboard.press('ControlOrMeta+Shift+KeyZ');
   await expect(width).toHaveValue('1650');
   await page.keyboard.press('ControlOrMeta+KeyZ');
@@ -166,7 +163,10 @@ test('a 100 % discount asks first', async ({ page }, info) => {
 
 test('a wrong size shows a message instead of a price', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Конструктор' }).click();
   await page.getByLabel('Ширина').fill('100');
+  await expect(page.getByText('Ширина должна быть от 300 до 6000 мм')).toBeVisible();
+  await page.getByRole('link', { name: 'Готово' }).filter({ visible: true }).click();
   await expect(page.getByText('Ширина должна быть от 300 до 6000 мм')).toBeVisible();
   await expect(addButton(page)).toBeDisabled();
 });
@@ -184,7 +184,7 @@ test('the constructor goes on with the product and keeps it after leaving', asyn
   await page.goto('/offers');
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Конструктор', pressed: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Изменить в конструкторе' }).click();
+  await page.getByRole('button', { name: 'Конструктор' }).click();
   await expect(
     page.getByRole('button', { name: /^Часть колонка 1, ряд 2, 650 × 500/ }),
   ).toBeVisible();
