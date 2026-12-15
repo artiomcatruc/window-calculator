@@ -104,17 +104,19 @@ export const DEFAULT_PRICES: PriceList = {
     },
   ],
   colors: [
-    { id: 'c0', name: { ru: 'Белый', ro: 'Alb' }, percent: 0, active: true },
+    { id: 'c0', name: { ru: 'Белый', ro: 'Alb' }, percent: 0, hex: '#ffffff', active: true },
     {
       id: 'c1',
       name: { ru: 'Ламинация с одной стороны', ro: 'Laminare pe o parte' },
       percent: 20,
+      hex: '#b9874f',
       active: true,
     },
     {
       id: 'c2',
       name: { ru: 'Ламинация с двух сторон', ro: 'Laminare pe ambele părți' },
       percent: 35,
+      hex: '#7a5230',
       active: true,
     },
   ],

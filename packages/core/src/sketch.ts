@@ -1,6 +1,6 @@
 import { positionTitle } from './describe';
 import type { Lang } from './lang';
-import type { WindowConfig } from './schemas';
+import type { PriceList, WindowConfig } from './schemas';
 import { layoutOf, type Panel, type Rect } from './window-types';
 
 export interface SketchOptions {
@@ -12,7 +12,13 @@ export interface SketchOptions {
   ink?: string;
   fontFamily?: string;
   lang?: Lang;
+  /** Shade of the profile, #rrggbb; white when missing. */
+  color?: string;
 }
+
+/** Shade of the colour chosen for the position, if the price list has one. */
+export const profileColor = (config: WindowConfig, prices: PriceList) =>
+  prices.colors.find((color) => color.id === config.colorId)?.hex;
 
 const COLORS = {
   frame: '#fbfcfd',
@@ -59,7 +65,7 @@ function fillBox(fill: Rect, panel: Rect, box: Rect, gap: number): Rect {
   return { x: left, y: top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) };
 }
 
-function drawPanel(panel: Panel, frame: number): string {
+function drawPanel(panel: Panel, frame: number, profile: string): string {
   let svg = '';
   let box = inset(panel, frame * 0.5);
 
@@ -69,7 +75,7 @@ function drawPanel(panel: Panel, frame: number): string {
   } else {
     svg += rect(
       box,
-      `fill="${COLORS.frame}" stroke="${COLORS.frameLine}" stroke-width="${n(frame * 0.09)}"`,
+      `fill="${profile}" stroke="${COLORS.frameLine}" stroke-width="${n(frame * 0.09)}"`,
     );
     box = inset(box, frame * 0.5);
   }
@@ -131,6 +137,7 @@ export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): st
     fontFamily = 'sans-serif',
     lang = 'ru',
   } = options;
+  const profile = escapeXml(options.color ?? COLORS.frame);
   const { width, height } = config;
   const { frames, panels } = layoutOf(config);
 
@@ -138,13 +145,10 @@ export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): st
 
   let svg = frames
     .map((r) =>
-      rect(
-        r,
-        `fill="${COLORS.frame}" stroke="${COLORS.frameLine}" stroke-width="${n(frame * 0.14)}"`,
-      ),
+      rect(r, `fill="${profile}" stroke="${COLORS.frameLine}" stroke-width="${n(frame * 0.14)}"`),
     )
     .join('');
-  svg += panels.map((panel) => drawPanel(panel, frame)).join('');
+  svg += panels.map((panel) => drawPanel(panel, frame, profile)).join('');
 
   if (dims) {
     svg += `<path d="M0 ${n(height + font * 0.5)}H${n(width)}M${n(width + font * 0.5)} 0V${n(height)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="${n(font * 0.06)}"/>`;

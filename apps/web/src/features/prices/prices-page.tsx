@@ -42,6 +42,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { errorText } from '@/lib/api';
 import { saveFile } from '@/lib/files';
+import { cn } from '@/lib/utils';
 import { fetchBackup, useImport, usePrices, useSavePrices } from '@/lib/queries';
 
 export function PricesPage() {
@@ -69,10 +70,14 @@ const isHardware = (key: BuiltinRow): key is Hardware =>
   (HARDWARE as readonly string[]).includes(key);
 
 /** The form edits every built-in row, also in a price list that does not describe them yet. */
+/** Every row of the form filled in, also in price lists saved before a field existed. */
 const withRows = (prices: PriceList): PriceList => ({
   ...prices,
+  colors: prices.colors.map((color) => ({ ...color, hex: color.hex ?? WHITE })),
   rows: Object.fromEntries(BUILTIN_ROWS.map((key) => [key, builtinRow(prices, key)])),
 });
+
+const WHITE = '#ffffff';
 
 function PricesForm({ prices }: { prices: PriceList }) {
   const save = useSavePrices();
@@ -127,7 +132,13 @@ function PricesForm({ prices }: { prices: PriceList }) {
             valueLabel="Лей за м²"
             empty={{ pricePerM2: 0 }}
           />
-          <ItemsPanel name="colors" title="Цвет" valueLabel="Надбавка, %" empty={{ percent: 0 }} />
+          <ItemsPanel
+            name="colors"
+            title="Цвет"
+            hint="Оттенок – цвет профиля на эскизе в конструкторе и в оферте"
+            valueLabel="Надбавка, %"
+            empty={{ percent: 0, hex: WHITE }}
+          />
 
           <Panel>
             <h2 className="text-lg font-semibold">Фурнитура, работы, комплектация</h2>
@@ -353,7 +364,10 @@ function ItemsPanel({ name, title, hint, valueLabel, empty }: ItemsPanelProps) {
         {fields.map((field, i) => (
           <li
             key={field.key}
-            className="grid grid-cols-2 items-end gap-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto]"
+            className={cn(
+              'grid grid-cols-2 items-end gap-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto]',
+              name === 'colors' && 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_5rem_auto]',
+            )}
           >
             <Cell label="Название">
               <Input
@@ -403,11 +417,26 @@ function ItemsPanel({ name, title, hint, valueLabel, empty }: ItemsPanelProps) {
                 )}
               </Cell>
             )}
+            {name === 'colors' && (
+              <Cell label="Оттенок" className="md:col-start-4 md:row-start-1">
+                <input
+                  type="color"
+                  aria-label={`${title}, строка ${i + 1}: оттенок`}
+                  className="h-9 w-full cursor-pointer rounded-lg border border-input bg-transparent p-1 pointer-coarse:h-11"
+                  {...register(`colors.${i}.hex`)}
+                />
+              </Cell>
+            )}
             <Controller
               control={control as Control<PriceList>}
               name={`${name}.${i}.active`}
               render={({ field: active }) => (
-                <label className="flex h-9 items-center gap-2 text-sm md:col-start-4 md:row-start-1 pointer-coarse:h-11">
+                <label
+                  className={cn(
+                    'flex h-9 items-center gap-2 text-sm md:col-start-4 md:row-start-1 pointer-coarse:h-11',
+                    name === 'colors' && 'md:col-start-5',
+                  )}
+                >
                   <Switch checked={active.value} onCheckedChange={active.onChange} />
                   Показывать
                 </label>

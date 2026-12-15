@@ -185,7 +185,15 @@ export const glassSchema = z.object({
   /** Per m² of each glass unit; a smaller one than 0.3 m² is counted as 0.3 m². */
   pricePerM2: baniSchema,
 });
-export const colorSchema = z.object({ ...priceItem, percent: z.number().min(0).max(500) });
+export const colorSchema = z.object({
+  ...priceItem,
+  percent: z.number().min(0).max(500),
+  /** Shade of the profile on the sketch, as #rrggbb. Price lists saved before it draw white. */
+  hex: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i, 'Оттенок в виде #rrggbb')
+    .optional(),
+});
 export const workSchema = z.object({
   ...priceItem,
   unit: z.enum(WORK_UNITS),

@@ -7,6 +7,7 @@ import {
   type PriceLine,
   positionTitle,
   type PriceList,
+  profileColor,
   sashesText,
   SIZE_LIMITS,
   sizeWarnings,
@@ -44,6 +45,7 @@ export function PreviewPanel({ prices }: { prices: PriceList }) {
       <Panel>
         <Sketch
           config={sketched}
+          color={profileColor(config, prices)}
           dims
           className="mx-auto aspect-[4/3] max-h-[46dvh] w-full rounded-lg bg-muted/60 p-2"
         />
@@ -116,7 +118,15 @@ function Facts({ config, prices }: { config: WindowConfig; prices: PriceList }) 
       {facts.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd>{value}</dd>
+          <dd>
+            {label === 'Цвет' && (
+              <span
+                className="mr-1.5 inline-block size-3 rounded-full border align-[-1px]"
+                style={{ background: color.hex ?? '#ffffff' }}
+              />
+            )}
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

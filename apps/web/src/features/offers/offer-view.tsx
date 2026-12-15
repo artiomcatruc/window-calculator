@@ -8,6 +8,7 @@ import {
   pickText,
   positionSpec,
   positionTitle,
+  profileColor,
 } from '@wc/core';
 import { Sketch } from '@/components/sketch';
 
@@ -45,7 +46,13 @@ export function OfferView({ offer, lang }: { offer: Offer; lang: Lang }) {
             key={item.id}
             className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-1 py-4 sm:grid-cols-[6rem_minmax(0,1fr)_auto]"
           >
-            <Sketch config={item.config} dims dimScale={2} className="size-18 sm:size-24" />
+            <Sketch
+              config={item.config}
+              color={profileColor(item.config, offer.prices)}
+              dims
+              dimScale={2}
+              className="size-18 sm:size-24"
+            />
             <div>
               <p className="font-medium">
                 {i + 1}. {positionTitle(item.config, lang)}

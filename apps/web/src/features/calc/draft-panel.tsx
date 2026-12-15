@@ -1,4 +1,11 @@
-import { DISCOUNT_PRESETS, formatMoney, positionSpec, positionTitle, repriceOffer } from '@wc/core';
+import {
+  DISCOUNT_PRESETS,
+  formatMoney,
+  positionSpec,
+  positionTitle,
+  profileColor,
+  repriceOffer,
+} from '@wc/core';
 import { Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -95,6 +102,7 @@ export function DraftPanel() {
               row={row}
               index={i}
               spec={row.item ? positionSpec(row.input.config, prices, 'ru') : null}
+              color={profileColor(row.input.config, prices)}
             />
           ))}
         </ul>
@@ -146,7 +154,14 @@ export function DraftPanel() {
   );
 }
 
-function DraftRow({ row, index, spec }: { row: DraftItem; index: number; spec: string | null }) {
+interface DraftRowProps {
+  row: DraftItem;
+  index: number;
+  spec: string | null;
+  color: string | undefined;
+}
+
+function DraftRow({ row, index, spec, color }: DraftRowProps) {
   const { config, id } = row.input;
   const editing = useDraft((draft) => draft.editingItemId === id);
   const { editItem, duplicateItem, removeItem } = useDraft.getState();
@@ -157,7 +172,7 @@ function DraftRow({ row, index, spec }: { row: DraftItem; index: number; spec: s
         editing && 'bg-accent/60',
       )}
     >
-      <Sketch config={config} className="size-14 sm:size-16" />
+      <Sketch config={config} color={color} className="size-14 sm:size-16" />
       <div>
         <p className="font-medium">
           {index + 1}. {positionTitle(config, 'ru')}

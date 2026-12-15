@@ -8,6 +8,7 @@ import {
   pickText,
   positionSpec,
   positionTitle,
+  profileColor,
   sketchSvg,
 } from '@wc/core';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
@@ -39,7 +40,14 @@ export function offerDocument(offer: Offer, lang: Lang = offer.lang): TDocumentD
   const rows = offer.items.map((item, i): Content[] => [
     { text: String(i + 1) },
     {
-      svg: sketchSvg(item.config, { dims: true, dimScale: 2, ink: GREY, fontFamily: FONT, lang }),
+      svg: sketchSvg(item.config, {
+        dims: true,
+        dimScale: 2,
+        ink: GREY,
+        fontFamily: FONT,
+        lang,
+        color: profileColor(item.config, offer.prices),
+      }),
       fit: [82, 82],
     },
     [

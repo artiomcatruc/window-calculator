@@ -8,6 +8,7 @@ import {
   hasDoor,
   type Opening,
   type PriceList,
+  profileColor,
   removeSection,
   sectionSizes,
   setCell,
@@ -91,7 +92,13 @@ function Editor({ config, design, prices }: EditorProps) {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <Panel className="lg:sticky lg:top-4">
-        <Drawing config={config} design={design} path={path} onChoose={setChosen} />
+        <Drawing
+          config={config}
+          design={design}
+          path={path}
+          onChoose={setChosen}
+          color={profileColor(config, prices)}
+        />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           {result.ok ? (
             <p className="num text-2xl font-semibold md:text-3xl" data-testid="price">
@@ -132,20 +139,23 @@ interface DrawingProps {
   design: Cell;
   path: CellPath;
   onChoose: (path: CellPath) => void;
+  color: string | undefined;
 }
 
 /** The sketch with a layer on top: a tap chooses a part, the chosen one is outlined. */
-function Drawing({ config, design, path, onChoose }: DrawingProps) {
+/** The sketch with a layer on top: a tap chooses a part, the chosen one is outlined. */
+function Drawing({ config, design, path, onChoose, color }: DrawingProps) {
   const sketched = useMemo(() => drawable(config), [config]);
   const { viewBox, font, frame } = sketchScale(sketched, { dims: true });
   const parts = cellRects(design, sketched.width, sketched.height);
   const chosen = parts.find((part) => samePath(part.path, path));
   const label = font * 0.62;
 
+  // The whole product fits; on a computer it takes the height of the screen.
   return (
-    <div className="aspect-[4/3] max-h-[60dvh] w-full rounded-lg bg-muted/60 p-2">
+    <div className="h-[55dvh] w-full rounded-lg bg-muted/60 p-2 lg:h-[calc(100dvh-15rem)] lg:min-h-96">
       <div className="relative size-full">
-        <Sketch config={sketched} dims className="size-full" />
+        <Sketch config={sketched} dims color={color} className="size-full" />
         <svg
           viewBox={viewBox}
           preserveAspectRatio="xMidYMid meet"
@@ -258,10 +268,8 @@ function Materials({ config, prices }: { config: WindowConfig; prices: PriceList
         value={config.glassId}
         onChange={(glassId) => patch({ glassId })}
       />
-      <PriceSelect
-        id="d-color"
-        label="Цвет"
-        items={prices.colors}
+      <Colors
+        colors={prices.colors}
         value={config.colorId}
         onChange={(colorId) => patch({ colorId })}
       />
@@ -273,6 +281,49 @@ function Materials({ config, prices }: { config: WindowConfig; prices: PriceList
           onChange={(threshold) => patch({ threshold })}
         />
       )}
+    </div>
+  );
+}
+
+interface ColorsProps {
+  colors: PriceList['colors'];
+  value: string;
+  onChange: (id: string) => void;
+}
+
+/** Shades of the price list as circles; the name and the extra charge of the chosen one beside. */
+function Colors({ colors, value, onChange }: ColorsProps) {
+  // Switched off colours stay visible only where they are already chosen.
+  const visible = colors.filter((color) => color.active || color.id === value);
+  const chosen = visible.find((color) => color.id === value);
+  const title = (color: (typeof colors)[number]) =>
+    color.percent > 0 ? `${color.name.ru}, +${color.percent}%` : color.name.ru;
+  return (
+    <div>
+      <FieldLabel>
+        Цвет:{' '}
+        <span className={chosen ? 'text-foreground' : 'text-destructive'}>
+          {chosen ? title(chosen) : 'такого нет в прайсе — выберите'}
+        </span>
+      </FieldLabel>
+      <div role="radiogroup" aria-label="Цвет" className="flex flex-wrap gap-2.5">
+        {visible.map((color) => (
+          <button
+            key={color.id}
+            type="button"
+            role="radio"
+            aria-checked={color.id === value}
+            aria-label={title(color)}
+            title={title(color)}
+            onClick={() => onChange(color.id)}
+            className={cn(
+              'size-9 rounded-full border border-black/15 transition-shadow outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11',
+              color.id === value && 'ring-2 ring-primary ring-offset-2',
+            )}
+            style={{ background: color.hex ?? '#ffffff' }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
