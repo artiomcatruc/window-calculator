@@ -1,7 +1,8 @@
 import { positionTitle } from './describe';
 import type { Lang } from './lang';
 import type { PriceList, WindowConfig } from './schemas';
-import { layoutOf, type Panel, type Rect } from './window-types';
+import { layoutOf, type Layout, type Panel, type Rect } from './window-types';
+import { readingOrder } from './workshop';
 
 export interface SketchOptions {
   /** Draw the width and height next to the window. */
@@ -14,6 +15,10 @@ export interface SketchOptions {
   lang?: Lang;
   /** Shade of the profile, #rrggbb; white when missing. */
   color?: string;
+  /** With `dims`: a chain of every section under and next to the window, then the whole size. */
+  chains?: boolean;
+  /** Numbers of the parts as in the list for the workshop. */
+  numbers?: boolean;
 }
 
 /** Shade of the colour chosen for the position, if the price list has one. */
@@ -125,6 +130,95 @@ export function sketchScale(
   return { frame, font, viewBox };
 }
 
+/** Room for one or two rows of dimensions under and to the right of the window, little elsewhere. */
+function chainViewBox(layout: Layout, width: number, height: number, font: number) {
+  const room = (axis: 'x' | 'y') =>
+    font * (edges(layout, width, height, axis).length > 2 ? 4.8 : 2.3);
+  const start = font * 0.6;
+  return [-start, -start, width + start + room('y'), height + start + room('x')].map(n).join(' ');
+}
+
+/**
+ * Points of the chain under the window (x) or to the right of it (y), in whole mm: the edges of
+ * the frames on the bottom line or at the right edge, of their sashes and bars. So the bar of the
+ * door in a balcony block does not get mixed with the bottom of the window next to it.
+ */
+function edges(layout: Layout, width: number, height: number, axis: 'x' | 'y'): number[] {
+  const along = axis === 'x' ? 'width' : 'height';
+  const outer = layout.frames.filter((f) =>
+    axis === 'x' ? Math.round(f.y + f.height) === height : Math.round(f.x + f.width) === width,
+  );
+  const inside = (r: Rect) =>
+    outer.some(
+      (f) =>
+        r.x > f.x - 0.5 &&
+        r.x + r.width < f.x + f.width + 0.5 &&
+        r.y > f.y - 0.5 &&
+        r.y + r.height < f.y + f.height + 0.5,
+    );
+  const panels = layout.panels.filter(inside);
+  const rects = [...outer, ...panels, ...panels.flatMap((panel) => panel.fills)];
+  const all = rects.flatMap((r) => [Math.round(r[axis]), Math.round(r[axis] + r[along])]);
+  return [...new Set([0, axis === 'x' ? width : height, ...all])].sort((a, b) => a - b);
+}
+
+/**
+ * Dimension lines under and to the right of the window. A chain of sections comes first when
+ * there is more than one, the whole size goes on the outside. Small sections get smaller numbers.
+ */
+function chainDims(layout: Layout, width: number, height: number, font: number, ink: string) {
+  const stroke = `stroke="${ink}" stroke-width="${n(font * 0.06)}"`;
+  const tick = font * 0.3;
+  let lines = '';
+  let texts = '';
+  const row = (points: number[], offset: number, across: boolean) => {
+    const line = (across ? height : width) + font * (0.5 + offset * 2);
+    const base = line + font * 1.1;
+    const [first, last] = [points[0]!, points.at(-1)!];
+    lines += across ? `M${n(first)} ${n(line)}H${n(last)}` : `M${n(line)} ${n(first)}V${n(last)}`;
+    for (const point of points) {
+      lines += across
+        ? `M${n(point)} ${n(line - tick)}V${n(line + tick)}`
+        : `M${n(line - tick)} ${n(point)}H${n(line + tick)}`;
+    }
+    points.slice(1).forEach((point, i) => {
+      const size = point - points[i]!;
+      const middle = (point + points[i]!) / 2;
+      const fit = Math.min(font, size / (String(size).length * 0.62));
+      texts += across
+        ? `<text x="${n(middle)}" y="${n(base)}" font-size="${n(fit)}">${size}</text>`
+        : `<text transform="translate(${n(base)} ${n(middle)}) rotate(-90)" font-size="${n(fit)}">${size}</text>`;
+    });
+  };
+  for (const across of [true, false]) {
+    const points = edges(layout, width, height, across ? 'x' : 'y');
+    const whole = [0, across ? width : height];
+    if (points.length > 2) {
+      row(points, 0, across);
+      row(whole, 1, across);
+    } else {
+      row(whole, 0, across);
+    }
+  }
+  return `<path d="${lines}" fill="none" ${stroke}/><g fill="${ink}" text-anchor="middle">${texts}</g>`;
+}
+
+/** A number in a circle in the middle of each part, in the order of the workshop list. */
+function partNumbers(panels: readonly Panel[], font: number, ink: string) {
+  return [...panels]
+    .sort(readingOrder)
+    .map((panel, i) => {
+      const r = Math.min(font * 0.6, panel.width * 0.2, panel.height * 0.2);
+      const cx = panel.x + panel.width / 2;
+      const cy = panel.y + panel.height / 2;
+      return (
+        `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="#ffffff" stroke="${ink}" stroke-width="${n(r * 0.1)}"/>` +
+        `<text x="${n(cx)}" y="${n(cy + r * 0.38)}" font-size="${n(r * 1.1)}" font-weight="bold" fill="${ink}" text-anchor="middle">${i + 1}</text>`
+      );
+    })
+    .join('');
+}
+
 /**
  * The sketch as an SVG string: the same drawing goes to the screen and to the PDF.
  * The turn mark points at the hinge, as on the screen of the original template.
@@ -136,12 +230,17 @@ export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): st
     ink = 'currentColor',
     fontFamily = 'sans-serif',
     lang = 'ru',
+    chains = false,
+    numbers = false,
   } = options;
   const profile = escapeXml(options.color ?? COLORS.frame);
   const { width, height } = config;
-  const { frames, panels } = layoutOf(config);
+  const layout = layoutOf(config);
+  const { frames, panels } = layout;
 
-  const { frame, font, viewBox } = sketchScale(config, { dims, dimScale });
+  const scale = sketchScale(config, { dims, dimScale });
+  const { frame, font } = scale;
+  const viewBox = dims && chains ? chainViewBox(layout, width, height, font) : scale.viewBox;
 
   let svg = frames
     .map((r) =>
@@ -150,7 +249,11 @@ export function sketchSvg(config: WindowConfig, options: SketchOptions = {}): st
     .join('');
   svg += panels.map((panel) => drawPanel(panel, frame, profile)).join('');
 
-  if (dims) {
+  if (numbers) svg += partNumbers(panels, font, escapeXml(ink));
+
+  if (dims && chains) {
+    svg += `<g font-family="${escapeXml(fontFamily)}">${chainDims(layout, width, height, font, escapeXml(ink))}</g>`;
+  } else if (dims) {
     svg += `<path d="M0 ${n(height + font * 0.5)}H${n(width)}M${n(width + font * 0.5)} 0V${n(height)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="${n(font * 0.06)}"/>`;
     svg += `<g fill="${escapeXml(ink)}" font-family="${escapeXml(fontFamily)}" font-size="${font}" text-anchor="middle"><text x="${n(width / 2)}" y="${n(height + font * 1.6)}">${width}</text><text transform="translate(${n(width + font * 1.5)} ${n(height / 2)}) rotate(-90)">${height}</text></g>`;
   }

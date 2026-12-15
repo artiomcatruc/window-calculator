@@ -13,10 +13,55 @@ import {
 } from '@wc/core';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 
-const INK = '#16191c';
-const GREY = '#555555';
-const BAND = '#0f3d5c';
-const FONT = 'Roboto';
+export const INK = '#16191c';
+export const GREY = '#555555';
+export const BAND = '#0f3d5c';
+export const FONT = 'Roboto';
+
+/** The thick line under the title. */
+export const band: Content = {
+  canvas: [{ type: 'line', x1: 0, y1: 0, x2: 523, y2: 0, lineWidth: 2, lineColor: BAND }],
+  margin: [0, 0, 0, 10],
+};
+
+/** The client, the phone and the address on a grey band. */
+export function clientBox(offer: Offer, lang: Lang): Content {
+  const t = DICTIONARIES[lang];
+  const lines: Content[] = [
+    {
+      text: [
+        { text: `${t.doc.client}: `, bold: true },
+        [offer.client.name, offer.client.phone].filter(Boolean).join(' · '),
+      ],
+    },
+  ];
+  if (offer.client.address) {
+    lines.push({ text: [{ text: `${t.doc.object}: `, bold: true }, offer.client.address] });
+  }
+  return {
+    table: { widths: ['*'], body: [[{ stack: lines, fillColor: '#f1f5f8' }]] },
+    layout: {
+      hLineWidth: () => 0,
+      vLineWidth: () => 0,
+      paddingLeft: () => 8,
+      paddingRight: () => 8,
+      paddingTop: () => 6,
+      paddingBottom: () => 6,
+    },
+    margin: [0, 0, 0, 10],
+  };
+}
+
+/** Page numbers at the bottom when there is more than one page. */
+export const pageFooter =
+  (number: string) =>
+  (page: number, count: number): Content => ({
+    text: count > 1 ? `${number} · ${page} / ${count}` : '',
+    alignment: 'center',
+    fontSize: 8,
+    color: GREY,
+    margin: [0, 14, 0, 0],
+  });
 
 /** The offer as an A4 page. No company name: only the number, the client and the conditions. */
 export function offerDocument(offer: Offer, lang: Lang = offer.lang): TDocumentDefinitions {
@@ -71,18 +116,6 @@ export function offerDocument(offer: Offer, lang: Lang = offer.lang): TDocumentD
     right(money(offer.total), { bold: true, fontSize: 13 }),
   ]);
 
-  const clientLine: Content[] = [
-    {
-      text: [
-        { text: `${t.doc.client}: `, bold: true },
-        [offer.client.name, offer.client.phone].filter(Boolean).join(' · '),
-      ],
-    },
-  ];
-  if (offer.client.address) {
-    clientLine.push({ text: [{ text: `${t.doc.object}: `, bold: true }, offer.client.address] });
-  }
-
   const note = pickText(terms.note, lang);
 
   return {
@@ -90,13 +123,7 @@ export function offerDocument(offer: Offer, lang: Lang = offer.lang): TDocumentD
     pageSize: 'A4',
     pageMargins: [36, 36, 36, 44],
     defaultStyle: { font: FONT, fontSize: 10, color: INK, lineHeight: 1.15 },
-    footer: (page, count) => ({
-      text: count > 1 ? `${offer.number} · ${page} / ${count}` : '',
-      alignment: 'center',
-      fontSize: 8,
-      color: GREY,
-      margin: [0, 14, 0, 0],
-    }),
+    footer: pageFooter(offer.number),
     content: [
       { text: `${t.doc.title} ${offer.number}`, fontSize: 18, bold: true },
       {
@@ -105,22 +132,8 @@ export function offerDocument(offer: Offer, lang: Lang = offer.lang): TDocumentD
         fontSize: 9,
         margin: [0, 2, 0, 8],
       },
-      {
-        canvas: [{ type: 'line', x1: 0, y1: 0, x2: 523, y2: 0, lineWidth: 2, lineColor: BAND }],
-        margin: [0, 0, 0, 10],
-      },
-      {
-        table: { widths: ['*'], body: [[{ stack: clientLine, fillColor: '#f1f5f8' }]] },
-        layout: {
-          hLineWidth: () => 0,
-          vLineWidth: () => 0,
-          paddingLeft: () => 8,
-          paddingRight: () => 8,
-          paddingTop: () => 6,
-          paddingBottom: () => 6,
-        },
-        margin: [0, 0, 0, 10],
-      },
+      band,
+      clientBox(offer, lang),
       {
         table: {
           headerRows: 1,

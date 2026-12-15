@@ -12,3 +12,4 @@ export * from './schemas';
 export * from './sketch';
 export * from './whatsapp';
 export * from './window-types';
+export * from './workshop';

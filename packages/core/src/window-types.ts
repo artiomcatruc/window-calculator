@@ -195,18 +195,37 @@ const fromDesign = (design: (config: WindowConfig) => Cell) => ({
   layout: (config: WindowConfig) => designLayout(design(config), config.width, config.height),
 });
 
-function blockLayout(config: WindowConfig): Layout {
+/** Each frame of the product with what is drawn in it; a balcony block has two. */
+export function framesOf(config: WindowConfig): { frame: Rect; cell: Cell }[] {
+  const { design } = WINDOW_TYPES[config.type];
+  if (design) {
+    return [
+      { frame: { x: 0, y: 0, width: config.width, height: config.height }, cell: design(config) },
+    ];
+  }
   const doorWidth = partSize(config, 'doorWidth');
-  const door = designLayout(leafCell(config, 0), doorWidth, config.height);
   const windowHeight = blockWindowHeight(config.height);
-  const window = designLayout(sashCell(config, 1), config.width - doorWidth, windowHeight);
-  const shift = <T extends Rect>(rect: T): T => ({ ...rect, x: rect.x + doorWidth });
+  return [
+    { frame: { x: 0, y: 0, width: doorWidth, height: config.height }, cell: leafCell(config, 0) },
+    {
+      frame: { x: doorWidth, y: 0, width: config.width - doorWidth, height: windowHeight },
+      cell: sashCell(config, 1),
+    },
+  ];
+}
+
+function blockLayout(config: WindowConfig): Layout {
+  const layouts = framesOf(config).map(({ frame, cell }) => {
+    const layout = designLayout(cell, frame.width, frame.height);
+    const shift = <T extends Rect>(rect: T): T => ({ ...rect, x: rect.x + frame.x });
+    return {
+      frames: layout.frames.map(shift),
+      panels: layout.panels.map((panel) => ({ ...shift(panel), fills: panel.fills.map(shift) })),
+    };
+  });
   return {
-    frames: [...door.frames, ...window.frames.map(shift)],
-    panels: [
-      ...door.panels,
-      ...window.panels.map((panel) => ({ ...shift(panel), fills: panel.fills.map(shift) })),
-    ],
+    frames: layouts.flatMap((layout) => layout.frames),
+    panels: layouts.flatMap((layout) => layout.panels),
   };
 }
 

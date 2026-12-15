@@ -70,6 +70,15 @@ test('from a client to a PDF', async ({ page }, info) => {
   await expect(page.getByLabel('Текст сообщения')).toHaveValue(/Total: 11.014.lei/);
   await expect(page.getByText('Ofertă comercială nr.').first()).toBeVisible();
 
+  await page.getByRole('link', { name: 'Размеры для цеха' }).click();
+  await expect(page.getByRole('cell', { name: 'Импост вертикальный' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Порог обычный' })).toBeVisible();
+  await expect(page.getByText(/лей/)).toHaveCount(0);
+  await expect(page.getByLabel('Текст сообщения')).toHaveValue(/^Размеры для цеха: оферта/);
+  const sizes = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать PDF', exact: true }).click();
+  expect((await sizes).suggestedFilename()).toMatch(/^Размеры \d{4}-\d{3}\.pdf$/);
+
   await page.goto('/offers');
   await page.getByPlaceholder('Номер, клиент, телефон').fill(name);
   await expect(page.getByRole('listitem')).toHaveCount(1);

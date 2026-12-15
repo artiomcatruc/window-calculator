@@ -10,6 +10,7 @@ import { ClientsPage } from '@/features/clients/clients-page';
 import { ConstructorPage } from '@/features/constructor/constructor-page';
 import { OfferPage } from '@/features/offers/offer-page';
 import { OffersPage } from '@/features/offers/offers-page';
+import { WorkshopPage } from '@/features/offers/workshop-page';
 import { PricesPage } from '@/features/prices/prices-page';
 import { queryClient } from '@/lib/queries';
 
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: 'constructor', element: <ConstructorPage /> },
       { path: 'offers', element: <OffersPage /> },
       { path: 'offers/:id', element: <OfferPage /> },
+      { path: 'offers/:id/sizes', element: <WorkshopPage /> },
       { path: 'clients', element: <ClientsPage /> },
       { path: 'prices', element: <PricesPage /> },
       { path: '*', element: <NotFoundPage /> },

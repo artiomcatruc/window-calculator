@@ -29,9 +29,12 @@ export function normalizePhone(raw: string): string | null {
   return phone;
 }
 
-export function whatsappLink(phone: string, text: string): string | null {
+/** A chat with the number, or with `null` WhatsApp asks whom to send the text to. */
+export function whatsappLink(phone: string | null, text: string): string | null {
+  const query = `?text=${encodeURIComponent(text)}`;
+  if (phone === null) return `https://wa.me/${query}`;
   const digits = normalizePhone(phone);
-  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+  return digits ? `https://wa.me/${digits}${query}` : null;
 }
 
 export interface OfferMessage {

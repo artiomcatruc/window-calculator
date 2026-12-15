@@ -118,9 +118,18 @@ export function builtinRow(prices: PriceList, key: BuiltinRow) {
   );
 }
 
+const SILL_OVERHANG_MM = 100;
+
 /** A door has no sill, neither has a product drawn in the constructor that is all doors. */
 export const hasSill = (config: WindowConfig) =>
   (WINDOW_TYPES[config.type].sillWidth?.(config) ?? 0) > 0;
+
+/** Sills and drips are cut 100 mm longer than the width under the window. */
+export const sillLength = (config: WindowConfig) =>
+  (WINDOW_TYPES[config.type].sillWidth?.(config) ?? 0) + SILL_OVERHANG_MM;
+
+/** Slopes go up both sides and across the top. */
+export const slopesLength = (config: WindowConfig) => 2 * config.height + config.width;
 
 /** Extras that were chosen and make sense for this product (a door has no sill). */
 export const activeExtras = (config: WindowConfig) =>
@@ -133,8 +142,6 @@ export const activeExtras = (config: WindowConfig) =>
 
 const MM2_IN_M2 = 1_000_000;
 const MM_IN_M = 1000;
-/** Sills and drips are cut longer than the opening. */
-const SILL_OVERHANG_MM = 100;
 
 /** Order of the extras among the lines of a position. */
 const LINE_ORDER: readonly Extra[] = ['sill', 'drain', 'slopes', 'net', 'mount', 'demount'];
@@ -210,7 +217,6 @@ function measureWindow(config: WindowConfig): Record<WindowPart, number> {
 }
 
 export function calcPosition(config: WindowConfig, prices: PriceList): PositionPrice {
-  const type = WINDOW_TYPES[config.type];
   const items = findPriceItems(config, prices);
   const area = areaMm2(config);
   const areaM2 = area / MM2_IN_M2;
@@ -283,11 +289,11 @@ export function calcPosition(config: WindowConfig, prices: PriceList): PositionP
   // Works and extras. By default a row takes the outer contour, the area of the frames
   // and one piece per product; sill, drip, slopes and the net measure their own.
   const whole: Measure = { mm: 2 * (config.width + config.height), mm2: area, pcs: 1 };
-  const sill = (type.sillWidth?.(config) ?? 0) + SILL_OVERHANG_MM;
+  const sill = sillLength(config);
   const measures: Record<Extra, Measure> = {
     sill: { ...whole, mm: sill },
     drain: { ...whole, mm: sill },
-    slopes: { ...whole, mm: 2 * config.height + config.width },
+    slopes: { ...whole, mm: slopesLength(config) },
     net: measureOf(opens),
     mount: whole,
     demount: whole,
